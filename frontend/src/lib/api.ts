@@ -12,14 +12,29 @@ export function clearApiKey(): void { try { sessionStorage.removeItem(API_KEY_ST
 type Fetcher = typeof fetch;
 let fetcher: Fetcher = (...args) => fetch(...args);
 export function setFetcherForTests(next: Fetcher | null): void { fetcher = next ?? ((...args) => fetch(...args)); }
+export interface FetchRetryConfig { maxAttempts: number; delaysMs: number[]; sleep: (ms: number) => Promise<void>; }
+export const defaultFetchRetryConfig: FetchRetryConfig = { maxAttempts: 3, delaysMs: [2000, 5000], sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) };
+let retryConfig: FetchRetryConfig = { ...defaultFetchRetryConfig, delaysMs: [...defaultFetchRetryConfig.delaysMs] };
+export function setFetchRetryForTests(next: Partial<FetchRetryConfig> | null): void {
+  retryConfig = next ? { ...defaultFetchRetryConfig, delaysMs: [...defaultFetchRetryConfig.delaysMs], ...next } : { ...defaultFetchRetryConfig, delaysMs: [...defaultFetchRetryConfig.delaysMs] };
+}
+async function fetchWithRetry(...args: Parameters<Fetcher>): Promise<Response> {
+  const attempts = Math.max(1, Math.floor(retryConfig.maxAttempts) || 1);
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try { return await fetcher(...args); }
+    catch {
+      if (attempt === attempts - 1) throw new ApiError(503, "backend unavailable");
+      await retryConfig.sleep(retryConfig.delaysMs[attempt] ?? retryConfig.delaysMs[retryConfig.delaysMs.length - 1] ?? 0);
+    }
+  }
+  throw new ApiError(503, "backend unavailable");
+}
 async function request<T>(path: string, init: RequestInit = {}): Promise<{ status: number; data: T }> {
   const key = getApiKey();
   const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
   if (init.body) headers["Content-Type"] = "application/json";
   if (key) headers["X-API-Key"] = key;
-  let response: Response;
-  try { response = await fetcher(`${baseUrl()}${path}`, { ...init, headers }); }
-  catch { throw new ApiError(503, "backend unavailable"); }
+  const response = await fetchWithRetry(`${baseUrl()}${path}`, { ...init, headers });
   const text = await response.text();
   let parsed: unknown = null;
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
@@ -31,9 +46,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<{ statu
 }
 export async function health(): Promise<HealthResponse> {
   // Unauthenticated endpoint: never send X-API-Key, and return the body even on 503 so callers can see neo4j status.
-  let response: Response;
-  try { response = await fetcher(`${baseUrl()}/health`, {}); }
-  catch { throw new ApiError(503, "backend unavailable"); }
+  const response = await fetchWithRetry(`${baseUrl()}/health`, {});
   const text = await response.text();
   let parsed: unknown = null;
   try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
