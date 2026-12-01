@@ -29,12 +29,26 @@ PROMPT = (
     "period; other: free-form snake_case keys), and summary."
 )
 
+ANSWER_PROMPT = (
+    "Answer the question using only the context below. Do not use outside knowledge and do not invent "
+    "clients, documents, names, emails, summaries, extracted fields, or scores that are not in the context. "
+    "If the context does not answer the question, say so based only on the context."
+)
+
 
 class ExtractionClient(Protocol):
     """Mockable LLM surface used by the document pipeline."""
 
     def extract_document(self, title: str, content: str, correction_errors: list[str] | None = None) -> Any:
         """Return one raw extraction result for a document."""
+        ...
+
+
+class AnswerClient(Protocol):
+    """Mockable LLM surface used by chat."""
+
+    def answer_question(self, question: str, context: str) -> str:
+        """Return one answer grounded only in the supplied context."""
         ...
 
 
@@ -86,3 +100,18 @@ class GeminiClient:
             return json.loads(text)
         except (TypeError, ValueError):
             return text
+
+    def answer_question(self, question: str, context: str) -> str:
+        """Call Gemini once to answer a question only from the supplied context."""
+        if not self.api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured")
+        if not self.model:
+            raise RuntimeError("GEMINI_MODEL is not configured")
+        prompt = f"{ANSWER_PROMPT}\nQuestion: {question}\nContext:\n{context}"
+        response = self._client().models.generate_content(model=self.model, contents=prompt)
+        text = getattr(response, "text", None)
+        if text is None and isinstance(response, dict):
+            text = response.get("text")
+        if text is None or not str(text).strip():
+            raise RuntimeError("llm service returned no text")
+        return str(text).strip()

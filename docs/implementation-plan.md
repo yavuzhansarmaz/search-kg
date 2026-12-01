@@ -38,8 +38,8 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`) — **DONE** (2026-12-01; independent QA PASS; tests: 36 passed, 1 skipped; fix cycles: 0; commit `e2b05c6`, pushed to `origin/dev`)
 - [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; commit `231cb61`, pushed to `origin/dev`; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
 - [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0; commit `70352b7`, pushed to `origin/dev`)
-- [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit recorded in Phase 6 update — self-reference impossible in own commit)
-- [ ] Phase 6 — Chat (`POST /chat`)
+- [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit `e38c161`, pushed to `origin/dev`)
+- [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit recorded in Phase 7 update)
 - [ ] Phase 7 — Reconciler + heartbeat + background tasks
 - [ ] Phase 8 — Frontend (optional / plus)
 - [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
@@ -57,7 +57,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ✅ Done |
 | 4 | Search (`GET /search`) | 3 | ✅ Done |
 | 5 | Read endpoints | 2 (documents from 3) | ✅ Done |
-| 6 | Chat (`POST /chat`) | 4 | ⏳ Not started |
+| 6 | Chat (`POST /chat`) | 4 | ✅ Done |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |
 | 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
 | 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
@@ -340,6 +340,8 @@ Deliver the read-only extension endpoints that expose stored data (including `PE
 ---
 
 ## Phase 6 — Chat (`POST /chat`)
+
+**Status: ✅ DONE** (2026-12-01) — `POST /chat` reusing the Phase 4 search pipeline, fixed no-match answer without Gemini call; independent QA PASS (123 passed, 1 skipped); fix cycles: 0; pushed to `origin/dev`.
 
 ### Purpose
 Answer natural-language questions strictly on top of the Phase 4 search pipeline (PLAN.md §6 chat extension).
