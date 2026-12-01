@@ -73,7 +73,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(neo4j_driver: Any = None, vector_store: Any = None, llm_client: Any = None) -> FastAPI:
     """Create and configure the FastAPI application, optionally with injected fakes."""
     settings = get_settings()
-    app = FastAPI(title="Search KG API", lifespan=lifespan)
+    app = FastAPI(title="Search KG API", description="Semantic search over wealth clients and their documents. Every endpoint except GET /health requires the X-API-Key header; use the Swagger Authorize button with the ApiKeyAuth scheme.", version="1.0.0", lifespan=lifespan)
     origins = list(dict.fromkeys([settings.frontend_origin, "http://localhost:3000", "http://localhost:8000"]))
     app.add_middleware(
         CORSMiddleware,
