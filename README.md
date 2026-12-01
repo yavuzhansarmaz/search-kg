@@ -2,7 +2,7 @@
 
 Semantic search across wealth clients and their documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides document extraction, summaries, and chat answers. Design: [PLAN.md](docs/PLAN.md). Phase plan: [implementation-plan.md](docs/implementation-plan.md).
 
-Deployed backend URL: `<DEPLOYED_BACKEND_URL>` — **live deploy is BLOCKED / not yet done** (no Render, AuraDB, Pinecone, or Gemini credentials were available in the build environment). Replace the placeholder after completing the manual deploy steps below. The API key is shared with reviewers out of band and is never written in this README.
+Deployed backend URL: https://search-kg.onrender.com (Render Free, branch `dev`; verified live: `/health` 200, seeded searches and chat pass — see the live acceptance test). The API key is shared with reviewers out of band and is never written in this README.
 
 ## Why Pinecone + Neo4j
 
@@ -114,7 +114,7 @@ Expected `200`: an `answer` grounded only in the search context, plus the same r
 {"answer":"John Doe has a British Gas utility bill for 12 Baker Street, London, which serves as address proof.","sources":[{"kind":"document","id":"<document-id>","score":0.9,"client_id":"<client-id>","title":"Utility Bill - March 2024","type":"utility_bill","summary":"British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50.","created_at":"<timestamp>"}]}
 ```
 
-Other endpoints: `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/documents`, `POST /clients/{id}/documents`, and unauthenticated `GET /health` returning `{"status":"ok","neo4j":"ok"}`. Full contract: Swagger UI at `<DEPLOYED_BACKEND_URL>/docs` (locally `http://localhost:8000/docs`); click **Authorize** and enter the key for the `ApiKeyAuth` (`X-API-Key` header) scheme. Missing or wrong keys return `401`; `GET /health` stays open.
+Other endpoints: `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/documents`, `POST /clients/{id}/documents`, and unauthenticated `GET /health` returning `{"status":"ok","neo4j":"ok"}`. Full contract: Swagger UI at `https://search-kg.onrender.com/docs` (locally `http://localhost:8000/docs`); click **Authorize** and enter the key for the `ApiKeyAuth` (`X-API-Key` header) scheme. Missing or wrong keys return `401`; `GET /health` stays open.
 
 Note: Pinecone reads are eventually consistent, so a search immediately after seeding may briefly miss a new record; wait a few seconds and retry (the acceptance test polls for up to 30 seconds).
 
@@ -133,7 +133,7 @@ cd frontend && npm test && npm run typecheck
 
 Tests load expectations from `golden_dataset/` by case id (`gd-search-*`, `gd-dedup-*`, `gd-extract-*`, `gd-edge-*`, `gd-chat-*`). The comprehensive auth matrix is in `backend/tests/test_auth_comprehensive.py`, and the golden coverage audit is in `backend/tests/test_golden_coverage.py`.
 
-Live acceptance (real Pinecone/Gemini/Neo4j, **not** part of the offline suite and currently **BLOCKED** without credentials): set `PINECONE_API_KEY`, `GEMINI_API_KEY`, `NEO4J_URI`, `API_KEY` (plus `API_BASE_URL` for the running backend), start the backend, then run:
+Live acceptance (real Pinecone/Gemini/Neo4j, **not** part of the offline suite; last run against the deployed backend: **1 passed**): set `PINECONE_API_KEY`, `GEMINI_API_KEY`, `NEO4J_URI`, `API_KEY` (plus `API_BASE_URL` for the running backend), start the backend, then run:
 
 ```bash
 cd backend && uv run pytest tests/test_acceptance.py -q
@@ -148,14 +148,14 @@ Without those variables the acceptance test is skipped, never fake-passed. It se
 - **Neo4j AuraDB Free:** an instance pauses after 72 hours without activity. The backend writes a daily `SystemHeartbeat` (at most once per 24 hours, checked on the 10-minute background loop) and reconciles leftover `PENDING` records on the same loop.
 - **Cold start:** Render Free spins down after 15 minutes idle and the next request takes about 1 minute. An external scheduler (for example cron-job.org or UptimeRobot) should ping `GET /health` every 10 minutes; `.github/workflows/keepalive.yml` is a backup pinger only. `GET /health` runs only a cheap Neo4j `RETURN 1`, so pings also count as AuraDB activity without spending Pinecone or Gemini quota.
 
-## Deploy (manual steps — live deploy BLOCKED, not yet done)
+## Deploy (manual steps — backend deployed and verified)
 
 1. Create a Neo4j AuraDB Free instance; note its URI, username, and password.
 2. Create a Pinecone index named `search-kg` (1024 dimensions, cosine), or run `backend/scripts/create_pinecone_index.py` once with `PINECONE_API_KEY` set.
 3. Create the Render Free web service from `render.yaml` (Docker, root `backend/`, health check `/health`) and set every env var in the Render dashboard (`sync: false` in the blueprint; values never go in the file).
 4. Set the GitHub repo variable `BACKEND_URL` to the Render URL so the backup keepalive can ping it, and configure the external 10-minute `/health` pinger.
 5. Optionally deploy the frontend on Vercel Hobby with root directory `frontend/` and `NEXT_PUBLIC_API_BASE_URL` set to the Render URL.
-6. Seed the deployed backend (`API_BASE_URL` = deployed URL), run the walkthrough above against it, run the live acceptance test, then replace `<DEPLOYED_BACKEND_URL>` in this README with the real URL. Share the API key with reviewers out of band only.
+6. Seed the deployed backend (`API_BASE_URL` = deployed URL), run the walkthrough above against it, and run the live acceptance test. Share the API key with reviewers out of band only. Remaining manual extras: register the primary 10-minute external pinger (cron-job.org/UptimeRobot) on `https://search-kg.onrender.com/health`, and optionally deploy the frontend to Vercel (root `frontend/`, `NEXT_PUBLIC_API_BASE_URL=https://search-kg.onrender.com`). The GitHub keepalive workflow activates once it exists on the default branch.
 
 ## Layout
 

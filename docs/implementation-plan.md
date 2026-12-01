@@ -42,8 +42,8 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit `1ff9d2a`, pushed to `origin/dev`)
 - [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit `f6e3abb`, pushed to `origin/dev`)
 - [x] Phase 8 — Frontend (optional / plus) — **DONE** (2026-12-01; independent QA FAIL (503 stale data) → fix cycle 1 → retest QA PASS; frontend tests: 16 passed, tsc clean, build OK; UI visually unverified (component tests only); commit `cbac997`, pushed to `origin/dev`)
-- [ ] Phase 9 — Seed + docker-compose + deploy — **OFFLINE DONE, LIVE BLOCKED** (2026-12-01; independent QA offline PASS: compose smoke `/health` 200, backend 140 passed/1 skipped, frontend 16 passed; live Render/Vercel/Aura/Pinecone/Gemini blocked — no credentials in environment, manual steps in Phase 9 section; not DONE until live deploy verified)
-- [ ] Phase 10 — Final test suite + README/Swagger + acceptance — **OFFLINE DONE, LIVE BLOCKED** (2026-12-01; deferred comprehensive API-key/auth tests done here per user instruction; independent QA offline PASS: backend 149 passed/2 skipped, frontend 16 passed; live acceptance skipped without credentials; not DONE until Phase 9 live deploy + acceptance observed)
+- [x] Phase 9 — Seed + docker-compose + deploy — **DONE** (2026-12-01; offline QA PASS; live deploy verified on Render branch `dev`: `/health` 200, seed idempotent (2 runs), `WealthPlatform`/`address proof` searches + chat live; remaining manual extras: primary external pinger registration and optional Vercel deploy; GitHub keepalive activates when workflow reaches default branch)
+- [x] Phase 10 — Final test suite + README/Swagger + acceptance — **DONE** (2026-12-01; offline QA PASS: backend 154 passed/2 skipped, frontend 16 passed; live acceptance `test_acceptance.py` **1 passed** against https://search-kg.onrender.com with real Pinecone/Gemini/Aura; README deployed URL updated)
 
 Done outside phase scope: golden dataset created as test source of truth (`golden_dataset/`, case IDs `gd-*`); plans moved under `docs/`; assignment branding removed from the codebase.
 
@@ -60,8 +60,8 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 6 | Chat (`POST /chat`) | 4 | ✅ Done |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ✅ Done |
 | 8 | Frontend (optional / plus) | 5, 6 | ✅ Done |
-| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⚠️ Offline done, live blocked |
-| 10 | Final test suite + README/Swagger + acceptance | 9 | ⚠️ Offline done, live blocked |
+| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ✅ Done (Vercel optional, pending user) |
+| 10 | Final test suite + README/Swagger + acceptance | 9 | ✅ Done |
 
 ---
 
@@ -472,7 +472,7 @@ Build the minimal demo UI on Vercel Hobby that exercises every backend endpoint 
 
 ## Phase 9 — Seed + docker-compose + Deploy (Render/Vercel/Keepalive)
 
-**Status: ⚠️ OFFLINE DONE, LIVE BLOCKED** (2026-12-01) — compose, seed/Pinecone scripts, `render.yaml`, and CI/keepalive workflows delivered; independent QA offline PASS (compose smoke `/health` 200 with bootstrap verified, backend 140 passed/1 skipped, frontend 16 passed); fix cycles: 0. Live deploy UNVERIFIED: no Pinecone/Gemini/Aura/Render/Vercel credentials exist in this environment. Manual unblock steps: (1) create Pinecone key + run `create_pinecone_index.py` twice, (2) create AuraDB Free instance, (3) get Gemini key/model, (4) Render service from `render.yaml` with dashboard env vars, (5) seed deployed API + poll searches, (6) external 10-min pinger + `BACKEND_URL` repo variable, (7) Vercel root `frontend/` + `NEXT_PUBLIC_API_BASE_URL`. Never mark DONE until live `/health` + seeded searches are observed.
+**Status: ✅ DONE** (2026-12-01) — compose, seed/Pinecone scripts, `render.yaml`, and CI/keepalive workflows delivered; offline QA PASS; live verified by the user+manager together: Pinecone index `created`→`exists`, Aura bootstrap live, Render deploy on branch `dev` at https://search-kg.onrender.com (`/health` 200 `{"status":"ok","neo4j":"ok"}`), seed run twice idempotently, semantic searches and chat verified live. `GEMINI_MODEL` set to `gemini-3.6-flash` (3.8-flash was persistently `503 high demand`; env-driven). Remaining manual extras (not blocking backend acceptance): primary external 10-min pinger registration, optional Vercel deploy, GitHub keepalive workflow dispatch (requires the workflow on the default branch). Fix cycles: 0 (offline), plus live Gemini client timeout/cache fixes `0135d29`, `5858e1c`.
 
 ### Purpose
 Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
@@ -516,7 +516,7 @@ Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 
 ## Phase 10 — Final Test Suite + README/Swagger + Acceptance
 
-**Status: ⚠️ OFFLINE DONE, LIVE BLOCKED** (2026-12-01) — full offline golden suite, deferred comprehensive API-key/auth matrix, Swagger polish, and README delivered; independent QA offline PASS (backend 149 passed, 2 skipped — acceptance + local-Neo4j integration; frontend 16 passed, tsc clean); fix cycles: 0. Live acceptance (`test_acceptance.py` real Pinecone/Gemini/Aura, ~30 s polling for `gd-search-001`/`gd-search-002`) is skipped without credentials and remains BLOCKED together with the Phase 9 live deploy. Phase 9 offline commit `dae30fd`, pushed to `origin/dev`.
+**Status: ✅ DONE** (2026-12-01) — full offline golden suite, deferred comprehensive API-key/auth matrix, Swagger polish, and README delivered; offline QA PASS (backend 154 passed, 2 skipped; frontend 16 passed, tsc clean); live acceptance `test_acceptance.py` **1 passed** against the deployed Render backend (real Pinecone/Gemini/Aura, canonical `gd-search-001`/`gd-search-002`); README lists https://search-kg.onrender.com. Fix cycles: 0.
 
 ### Purpose
 Prove the whole system against the golden dataset, finish the documentation deliverables, and run the real-service acceptance check (PLAN.md §9).
