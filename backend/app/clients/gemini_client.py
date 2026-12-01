@@ -60,14 +60,19 @@ class GeminiClient:
         self.api_key = api_key
         self.model = model
         self._genai_factory = genai_factory
+        self._client_instance: Any = None
 
     def _client(self) -> Any:
-        """Build the Gemini SDK client lazily."""
+        """Build the Gemini SDK client lazily once and keep it alive for reuse."""
+        if self._client_instance is not None:
+            return self._client_instance
         if self._genai_factory is not None:
-            return self._genai_factory(api_key=self.api_key)
+            self._client_instance = self._genai_factory(api_key=self.api_key)
+            return self._client_instance
         from google import genai
 
-        return genai.Client(api_key=self.api_key)
+        self._client_instance = genai.Client(api_key=self.api_key)
+        return self._client_instance
 
     def _config(self) -> Any:
         """Build the structured-output generation config."""
