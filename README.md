@@ -2,8 +2,6 @@
 
 Purely semantic search over wealth clients and their documents — no keyword/BM25 anywhere. Neo4j is the system of record, Pinecone holds all vectors, Gemini extracts/summarises documents in one call, and chat answers only from search results. Design: [PLAN.md](docs/PLAN.md) · Phases: [implementation-plan.md](docs/implementation-plan.md) (all phases done, live acceptance passed).
 
-**Live:** backend https://search-kg.onrender.com · frontend https://search-kg.vercel.app · Swagger https://search-kg.onrender.com/docs (Authorize → `X-API-Key`). The API key is shared out of band only — never in this repo.
-
 ## Quick start
 
 ```bash
