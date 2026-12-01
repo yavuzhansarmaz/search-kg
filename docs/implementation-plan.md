@@ -41,8 +41,8 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit `e38c161`, pushed to `origin/dev`)
 - [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit `1ff9d2a`, pushed to `origin/dev`)
 - [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit `f6e3abb`, pushed to `origin/dev`)
-- [x] Phase 8 — Frontend (optional / plus) — **DONE** (2026-12-01; independent QA FAIL (503 stale data) → fix cycle 1 → retest QA PASS; frontend tests: 16 passed, tsc clean, build OK; UI visually unverified (component tests only); commit recorded in Phase 9 update)
-- [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
+- [x] Phase 8 — Frontend (optional / plus) — **DONE** (2026-12-01; independent QA FAIL (503 stale data) → fix cycle 1 → retest QA PASS; frontend tests: 16 passed, tsc clean, build OK; UI visually unverified (component tests only); commit `cbac997`, pushed to `origin/dev`)
+- [ ] Phase 9 — Seed + docker-compose + deploy — **OFFLINE DONE, LIVE BLOCKED** (2026-12-01; independent QA offline PASS: compose smoke `/health` 200, backend 140 passed/1 skipped, frontend 16 passed; live Render/Vercel/Aura/Pinecone/Gemini blocked — no credentials in environment, manual steps in Phase 9 section; not DONE until live deploy verified)
 - [ ] Phase 10 — Final test suite + README/Swagger + acceptance (includes deferred comprehensive API-key/auth tests per user instruction 2026-12-01 — do at the end, not per-phase)
 
 Done outside phase scope: golden dataset created as test source of truth (`golden_dataset/`, case IDs `gd-*`); plans moved under `docs/`; assignment branding removed from the codebase.
@@ -60,7 +60,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 6 | Chat (`POST /chat`) | 4 | ✅ Done |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ✅ Done |
 | 8 | Frontend (optional / plus) | 5, 6 | ✅ Done |
-| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
+| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⚠️ Offline done, live blocked |
 | 10 | Final test suite + README/Swagger + acceptance | 9 | ⏳ Not started |
 
 ---
@@ -471,6 +471,8 @@ Build the minimal demo UI on Vercel Hobby that exercises every backend endpoint 
 ---
 
 ## Phase 9 — Seed + docker-compose + Deploy (Render/Vercel/Keepalive)
+
+**Status: ⚠️ OFFLINE DONE, LIVE BLOCKED** (2026-12-01) — compose, seed/Pinecone scripts, `render.yaml`, and CI/keepalive workflows delivered; independent QA offline PASS (compose smoke `/health` 200 with bootstrap verified, backend 140 passed/1 skipped, frontend 16 passed); fix cycles: 0. Live deploy UNVERIFIED: no Pinecone/Gemini/Aura/Render/Vercel credentials exist in this environment. Manual unblock steps: (1) create Pinecone key + run `create_pinecone_index.py` twice, (2) create AuraDB Free instance, (3) get Gemini key/model, (4) Render service from `render.yaml` with dashboard env vars, (5) seed deployed API + poll searches, (6) external 10-min pinger + `BACKEND_URL` repo variable, (7) Vercel root `frontend/` + `NEXT_PUBLIC_API_BASE_URL`. Never mark DONE until live `/health` + seeded searches are observed.
 
 ### Purpose
 Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
