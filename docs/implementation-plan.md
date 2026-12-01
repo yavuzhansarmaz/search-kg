@@ -1,6 +1,6 @@
 # Nevis Search API — Implementation Plan (Phase-by-Phase)
 
-> Source of truth: [PLAN.md](PLAN.md) (294 lines) and [golden_dataset/](golden_dataset/README.md). If this file and PLAN.md disagree, PLAN.md wins; if behaviour and the golden dataset disagree, the dataset wins unless PLAN.md is updated first ([golden_dataset/README.md](golden_dataset/README.md)).
+> Source of truth: [PLAN.md](PLAN.md) (294 lines) and [golden_dataset/](../golden_dataset/README.md). If this file and PLAN.md disagree, PLAN.md wins; if behaviour and the golden dataset disagree, the dataset wins unless PLAN.md is updated first ([golden_dataset/README.md](../golden_dataset/README.md)).
 
 ## Purpose
 

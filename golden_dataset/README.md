@@ -1,14 +1,14 @@
 # Golden Dataset — Source of Truth for Tests
 
-Deterministic test data for the Nevis Search API ([PLAN.md](../PLAN.md)). Every test (unit, integration, acceptance) loads expected data from here instead of hard-coding values inline. If behaviour and this dataset disagree, the dataset wins unless PLAN.md is updated first.
+Deterministic test data for the Nevis Search API ([PLAN.md](../docs/PLAN.md)). Every test (unit, integration, acceptance) loads expected data from here instead of hard-coding values inline. If behaviour and this dataset disagree, the dataset wins unless PLAN.md is updated first.
 
 ## Rules
 
 - Fixed UUIDs and `created_at` values — never regenerate randomly in tests.
 - No secrets, no real personal data. All names, emails, addresses and account numbers are fictional.
 - Fields prefixed `_` (`_meta`, `_expected_*`, `_normalized_*`) are test expectations only. They are never API request/response fields.
-- Internal fields (`sha256`, `vector_status`, `embedding`) are never returned by any endpoint ([PLAN.md §5](../PLAN.md)).
-- Content is English only ([PLAN.md §11](../PLAN.md)).
+- Internal fields (`sha256`, `vector_status`, `embedding`) are never returned by any endpoint ([PLAN.md §5](../docs/PLAN.md)).
+- Content is English only ([PLAN.md §11](../docs/PLAN.md)).
 
 ## Files
 

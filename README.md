@@ -1,6 +1,6 @@
 # search-kg — Nevis Search API
 
-Semantic search across Nevis Wealth clients and client documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides extraction and summaries. See [PLAN.md](PLAN.md) for the design and [implementation-plan.md](implementation-plan.md) for the phase plan.
+Semantic search across Nevis Wealth clients and client documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides extraction and summaries. See [PLAN.md](docs/PLAN.md) for the design and [implementation-plan.md](docs/implementation-plan.md) for the phase plan.
 
 ## Setup (skeleton)
 
@@ -11,7 +11,9 @@ Semantic search across Nevis Wealth clients and client documents. Clients, docum
 
 ## Layout
 
-- `backend/` — FastAPI backend (Render).
-- `frontend/` — Next.js placeholder shell (Phase 8).
+Naming follows the two independently deployed apps, not a single-app tree: `backend/` and `frontend/` each own their dependencies, tests, and deploy target, so a top-level `src/` would wrongly merge them. `src/` belongs inside an app (already `frontend/src/`; the backend equivalent is the Python package `backend/app/`). The frontend is a browser app on Vercel with a terminal-style visual design, not a terminal UI (TUI), so it is not named `tui/`.
+
+- `backend/` — FastAPI backend (Render, `rootDir: backend`).
+- `frontend/` — Next.js browser frontend (Vercel, root directory `frontend/`), source under `frontend/src/`.
 - `golden_dataset/` — source of truth for tests; tests reference case IDs such as `gd-search-*`.
-- `docs/` — API notes and architecture decisions.
+- `docs/` — design plan ([PLAN.md](docs/PLAN.md)) and phase-by-phase [implementation-plan.md](docs/implementation-plan.md).
