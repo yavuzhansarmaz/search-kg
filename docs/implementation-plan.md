@@ -34,7 +34,7 @@ This document turns PLAN.md into independently verifiable implementation slices.
 ## Progress
 
 - [x] Phase 0 — Project skeleton & config — **DONE** (2026-12-01, commits `5096430`, `4926501`, `f49bc93`; tests: 6 passed)
-- [ ] Phase 1 — Neo4j schema/repository + health
+- [x] Phase 1 — Neo4j schema/repository + health — **DONE** (2026-12-01; implementation agent + independent QA PASS with real Neo4j integration verified; tests: 19 passed, 1 skipped offline; fix cycles: 0)
 - [ ] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`)
 - [ ] Phase 3 — Documents pipeline
 - [ ] Phase 4 — Search (`GET /search`)
@@ -52,7 +52,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | Phase | Title | Depends on | Status |
 |---|---|---|---|
 | 0 | Project skeleton & config | — | ✅ Done |
-| 1 | Neo4j schema/repository + health | 0 | ⏳ Not started |
+| 1 | Neo4j schema/repository + health | 0 | ✅ Done |
 | 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ⏳ Not started |
 | 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ⏳ Not started |
 | 4 | Search (`GET /search`) | 3 | ⏳ Not started |
@@ -113,6 +113,8 @@ Create the monorepo layout (PLAN.md §10) and configuration plumbing so later ph
 ---
 
 ## Phase 1 — Neo4j Schema/Repository + Health
+
+**Status: ✅ DONE** (2026-12-01) — driver factory/retry, idempotent schema bootstrap, client/document repositories, Pinecone index-check stub, and `GET /health` delivered; independent QA PASS (19 passed, 1 skipped offline; integration test passed against real Neo4j 5 Community); fix-and-retest cycles: 0.
 
 ### Purpose
 Establish the single Neo4j access layer, idempotent schema bootstrap, and the unauthenticated health check (PLAN.md §2, §3).

@@ -6,9 +6,9 @@ from app.main import app
 
 
 def test_app_serves_docs_with_no_business_routes() -> None:
-    """The app serves framework docs and exposes no business routes yet."""
+    """The app serves framework docs and only the Phase 1 health route."""
     client = TestClient(app)
     assert client.get("/docs").status_code == 200
     assert client.get("/openapi.json").status_code == 200
     paths = client.get("/openapi.json").json()["paths"]
-    assert paths == {}
+    assert set(paths) == {"/health"}
