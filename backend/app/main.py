@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.clients.pinecone_client import PineconeClient
 from app.repositories.driver import create_driver
 from app.repositories.schema import bootstrap_schema
+from app.routers import clients as clients_router_module
 from app.routers import health as health_router_module
 from app.settings import get_settings
 
@@ -68,6 +69,7 @@ def create_app(neo4j_driver: Any = None, vector_store: Any = None) -> FastAPI:
     app.state.vector_store = vector_store
     app.state.vector_store_available = False
     app.include_router(health_router_module.router)
+    app.include_router(clients_router_module.router)
     return app
 
 

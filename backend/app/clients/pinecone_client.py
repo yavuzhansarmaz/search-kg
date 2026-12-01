@@ -1,4 +1,4 @@
-"""Pinecone vector-store interface and startup index check only."""
+"""Pinecone vector-store interface, index check, embedding, upsert, and query."""
 
 import logging
 from typing import Any, Protocol
@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 INDEX_NAME = "search-kg"
 EXPECTED_DIMENSION = 1024
+EMBED_MODEL = "llama-text-embed-v2"
 UNAVAILABLE_DETAIL = "vector store unavailable"
 
 
@@ -19,6 +20,18 @@ class VectorStoreClient(Protocol):
         """Return True when the expected index exists at the expected dimension."""
         ...
 
+    def embed(self, text: str) -> list[float]:
+        """Embed one text at the explicit expected dimension."""
+        ...
+
+    def upsert(self, vector_id: str, vector: list[float], metadata: dict) -> None:
+        """Upsert one vector under the given id with retrieval metadata."""
+        ...
+
+    def query(self, vector: list[float], top_k: int, filter: dict | None = None) -> list[dict]:
+        """Query vectors and return id, score, and metadata dicts."""
+        ...
+
 
 def _field(value: Any, name: str) -> Any:
     """Read a field from an SDK object or mapping."""
@@ -28,7 +41,7 @@ def _field(value: Any, name: str) -> Any:
 
 
 class PineconeClient:
-    """Real Pinecone client limited to index verification in Phase 1."""
+    """Real Pinecone client behind the mockable VectorStoreClient interface."""
 
     def __init__(self, api_key: str = "", index_name: str = INDEX_NAME, expected_dimension: int = EXPECTED_DIMENSION, pinecone_factory: Any = None) -> None:
         """Store configuration without contacting Pinecone."""
@@ -79,3 +92,39 @@ class PineconeClient:
         self.available = True
         self.last_error = None
         return True
+
+    def _index(self) -> Any:
+        """Build the configured Pinecone index handle."""
+        if not self.api_key:
+            raise RuntimeError("PINECONE_API_KEY is not configured")
+        return self._client().Index(self.index_name)
+
+    def embed(self, text: str) -> list[float]:
+        """Embed one text via Pinecone Inference at an explicit 1024 dimensions."""
+        if not self.api_key:
+            raise RuntimeError("PINECONE_API_KEY is not configured")
+        result = self._client().inference.embed(model=EMBED_MODEL, inputs=[text], parameters={"input_type": "passage", "dimension": self.expected_dimension})
+        data = _field(result, "data") or []
+        if not data:
+            raise RuntimeError("embedding service returned no embeddings")
+        values = _field(data[0], "values")
+        if values is None and isinstance(data[0], dict):
+            values = data[0].get("values")
+        vector = [float(value) for value in (values or [])]
+        if len(vector) != self.expected_dimension:
+            raise RuntimeError(f"embedding dimension {len(vector)} != {self.expected_dimension}")
+        return vector
+
+    def upsert(self, vector_id: str, vector: list[float], metadata: dict) -> None:
+        """Upsert one vector under the given id with retrieval metadata."""
+        self._index().upsert(vectors=[(vector_id, list(vector), dict(metadata))])
+
+    def query(self, vector: list[float], top_k: int, filter: dict | None = None) -> list[dict]:
+        """Query vectors and return plain id, score, and metadata dicts."""
+        response = self._index().query(vector=list(vector), top_k=top_k, filter=filter, include_metadata=True)
+        matches = _field(response, "matches") or []
+        results = []
+        for match in matches:
+            metadata = _field(match, "metadata")
+            results.append({"id": _field(match, "id"), "score": _field(match, "score"), "metadata": dict(metadata or {})})
+        return results
