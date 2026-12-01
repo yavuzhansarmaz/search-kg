@@ -39,8 +39,8 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; commit `231cb61`, pushed to `origin/dev`; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
 - [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0; commit `70352b7`, pushed to `origin/dev`)
 - [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit `e38c161`, pushed to `origin/dev`)
-- [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit recorded in Phase 7 update)
-- [ ] Phase 7 — Reconciler + heartbeat + background tasks
+- [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit `1ff9d2a`, pushed to `origin/dev`)
+- [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit recorded in Phase 8 update)
 - [ ] Phase 8 — Frontend (optional / plus)
 - [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
 - [ ] Phase 10 — Final test suite + README/Swagger + acceptance (includes deferred comprehensive API-key/auth tests per user instruction 2026-12-01 — do at the end, not per-phase)
@@ -58,7 +58,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 4 | Search (`GET /search`) | 3 | ✅ Done |
 | 5 | Read endpoints | 2 (documents from 3) | ✅ Done |
 | 6 | Chat (`POST /chat`) | 4 | ✅ Done |
-| 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |
+| 7 | Reconciler + heartbeat + background tasks | 3 | ✅ Done |
 | 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
 | 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
 | 10 | Final test suite + README/Swagger + acceptance | 9 | ⏳ Not started |
@@ -384,6 +384,8 @@ Answer natural-language questions strictly on top of the Phase 4 search pipeline
 ---
 
 ## Phase 7 — Reconciler + Heartbeat + Background Tasks
+
+**Status: ✅ DONE** (2026-12-01) — startup + 10-minute reconciler for `PENDING` records and 24-hour Aura heartbeat in the same loop; independent QA PASS (134 passed, 1 skipped); fix cycles: 0; pushed to `origin/dev`.
 
 ### Purpose
 Close the consistency loop: complete leftover `PENDING` records and keep the AuraDB instance alive without user requests (PLAN.md §5.6).

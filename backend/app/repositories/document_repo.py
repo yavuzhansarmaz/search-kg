@@ -31,6 +31,12 @@ def get_document_by_sha256(driver: Any, client_id: str, sha256: str) -> dict | N
     return _node(execute_single(driver, "MATCH (d:Document {client_id: $client_id, sha256: $sha256}) RETURN d", {"client_id": client_id, "sha256": sha256}), "d")
 
 
+def list_pending_documents(driver: Any) -> list[dict]:
+    """Return all PENDING Documents with their stored fields."""
+    rows = execute(driver, "MATCH (d:Document {vector_status: 'PENDING'}) RETURN d")
+    return [node for row in rows if (node := _node(row, "d")) is not None]
+
+
 def list_documents_by_client(driver: Any, client_id: str) -> list[dict]:
     """Return one client's Documents, newest first."""
     rows = execute(driver, "MATCH (c:Client {id: $client_id})-[:HAS_DOCUMENT]->(d:Document) RETURN d ORDER BY d.created_at DESC", {"client_id": client_id})

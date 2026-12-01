@@ -13,17 +13,11 @@ from pydantic import ValidationError
 from app.clients.gemini_client import INVALID_DETAIL, UNAVAILABLE_DETAIL as LLM_UNAVAILABLE_DETAIL
 from app.repositories import client_repo, document_repo
 from app.schemas.document import FIELDS_BY_TYPE, DocumentCreate, GeminiExtraction
+from app.services.embedding_text import SELECTED_FIELDS, TECHNICAL_KEY_PARTS, build_document_embedding_text as build_embedding_text, build_document_metadata as build_pinecone_metadata, parse_extracted_fields as _parse_extracted_fields, select_extracted_fields
 from app.services.indexing_service import ServiceUnavailableError, embed_text, index_document, query_vectors
 
 DATABASE_UNAVAILABLE_DETAIL = "database unavailable"
 DEDUP_THRESHOLD = 0.95
-TECHNICAL_KEY_PARTS = ("id", "number", "date", "time", "timestamp", "expiry", "amount")
-SELECTED_FIELDS: dict[str, tuple[str, ...]] = {
-    "utility_bill": ("provider", "address"),
-    "identity_doc": ("full_name",),
-    "address_proof": ("full_name", "address", "issuer"),
-    "income_proof": ("full_name", "employer"),
-}
 
 
 class DocumentNotFoundError(Exception):
@@ -38,45 +32,6 @@ def normalize_content_for_sha(content: str) -> str:
 def compute_sha256(content: str) -> str:
     """Compute the SHA-256 hex digest of the normalized content."""
     return hashlib.sha256(normalize_content_for_sha(content).encode("utf-8")).hexdigest()
-
-
-def select_extracted_fields(doc_type: str, extracted_fields: dict[str, str]) -> dict[str, str]:
-    """Select only the semantically meaningful extracted values for embedding and metadata."""
-    if doc_type == "other":
-        return {key: value for key, value in extracted_fields.items() if not any(part in key.lower() for part in TECHNICAL_KEY_PARTS)}
-    return {key: extracted_fields[key] for key in SELECTED_FIELDS.get(doc_type, ()) if key in extracted_fields}
-
-
-def _label(key: str) -> str:
-    """Render a snake_case field key as a title-case embedding label."""
-    return key.replace("_", " ").title()
-
-
-def build_embedding_text(title: str, content: str, summary: str, doc_type: str, extracted_fields: dict[str, str]) -> str:
-    """Build title plus content plus summary with the labelled selective tail."""
-    base = f"{title} {content} {summary}"
-    selected = select_extracted_fields(doc_type, extracted_fields)
-    if not selected:
-        return base
-    tail = ". ".join(f"{_label(key)}: {value}" for key, value in selected.items())
-    return f"{base} {tail}"
-
-
-def build_pinecone_metadata(client_id: str, doc_type: str, extracted_fields: dict[str, str]) -> dict:
-    """Build Pinecone metadata from kind, client, type, and the selected values."""
-    return {"kind": "document", "client_id": client_id, "type": doc_type, **select_extracted_fields(doc_type, extracted_fields)}
-
-
-def _parse_extracted_fields(node: dict) -> dict[str, str]:
-    """Parse a stored extracted_fields_json string into an object."""
-    raw = node.get("extracted_fields_json", node.get("extracted_fields", {}))
-    if isinstance(raw, dict):
-        return dict(raw)
-    try:
-        parsed = json.loads(raw or "{}")
-    except (TypeError, ValueError):
-        return {}
-    return dict(parsed) if isinstance(parsed, dict) else {}
 
 
 def _created_at_text(value: Any) -> str:

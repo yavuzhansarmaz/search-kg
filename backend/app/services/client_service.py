@@ -1,12 +1,12 @@
 """Client creation, duplicate handling, and PENDING resume logic."""
 
-import re
 import uuid
 from collections.abc import Callable
 from typing import Any
 
 from app.repositories import client_repo
 from app.schemas.client import ClientCreate
+from app.services.embedding_text import build_client_embedding_text as build_embedding_text
 from app.services.indexing_service import ConstraintViolationError, ServiceUnavailableError, embed_text, index_client
 
 DATABASE_UNAVAILABLE_DETAIL = "database unavailable"
@@ -19,12 +19,6 @@ class DuplicateClientError(Exception):
         """Store the existing client id named in the 409 response."""
         super().__init__(existing_id)
         self.existing_id = existing_id
-
-
-def build_embedding_text(first_name: str, last_name: str, email: str, description: str) -> str:
-    """Build the exact client embedding text with email-parts enrichment."""
-    email_parts = " ".join(part for part in re.split(r"[^0-9A-Za-z]+", email) if part)
-    return first_name + " " + last_name + " " + email + " " + email_parts + " " + description
 
 
 def _response(node: dict) -> dict:

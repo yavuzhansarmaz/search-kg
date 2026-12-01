@@ -31,6 +31,12 @@ def get_client_by_email(driver: Any, email: str) -> dict | None:
     return _node(execute_single(driver, "MATCH (c:Client {email: $email}) RETURN c", {"email": email}), "c")
 
 
+def list_pending_clients(driver: Any) -> list[dict]:
+    """Return all PENDING Clients with their stored fields."""
+    rows = execute(driver, "MATCH (c:Client {vector_status: 'PENDING'}) RETURN c")
+    return [node for row in rows if (node := _node(row, "c")) is not None]
+
+
 def list_clients(driver: Any) -> list[dict]:
     """Return all Clients sorted by last_name, then first_name."""
     rows = execute(driver, "MATCH (c:Client) RETURN c ORDER BY c.last_name, c.first_name")
