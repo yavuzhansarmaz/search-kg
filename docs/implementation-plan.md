@@ -34,16 +34,16 @@ This document turns PLAN.md into independently verifiable implementation slices.
 ## Progress
 
 - [x] Phase 0 — Project skeleton & config — **DONE** (2026-12-01, commits `5096430`, `4926501`, `f49bc93`; tests: 6 passed)
-- [ ] Phase 1 — Neo4j schema/repository + health
-- [ ] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`)
-- [ ] Phase 3 — Documents pipeline
-- [ ] Phase 4 — Search (`GET /search`)
-- [ ] Phase 5 — Read endpoints
-- [ ] Phase 6 — Chat (`POST /chat`)
-- [ ] Phase 7 — Reconciler + heartbeat + background tasks
-- [ ] Phase 8 — Frontend (optional / plus)
-- [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
-- [ ] Phase 10 — Final test suite + README/Swagger + acceptance
+- [x] Phase 1 — Neo4j schema/repository + health — **DONE** (2026-12-01; implementation agent + independent QA PASS with real Neo4j integration verified; tests: 19 passed, 1 skipped offline; fix cycles: 0; commit `c21be3d`, pushed to `origin/dev`)
+- [x] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`) — **DONE** (2026-12-01; independent QA PASS; tests: 36 passed, 1 skipped; fix cycles: 0; commit `e2b05c6`, pushed to `origin/dev`)
+- [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; commit `231cb61`, pushed to `origin/dev`; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
+- [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0; commit `70352b7`, pushed to `origin/dev`)
+- [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit `e38c161`, pushed to `origin/dev`)
+- [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit `1ff9d2a`, pushed to `origin/dev`)
+- [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit `f6e3abb`, pushed to `origin/dev`)
+- [x] Phase 8 — Frontend (optional / plus) — **DONE** (2026-12-01; independent QA FAIL (503 stale data) → fix cycle 1 → retest QA PASS; frontend tests: 16 passed, tsc clean, build OK; UI visually unverified (component tests only); commit `cbac997`, pushed to `origin/dev`)
+- [x] Phase 9 — Seed + docker-compose + deploy — **DONE** (2026-12-01; offline QA PASS; live deploy verified on Render branch `dev`: `/health` 200, seed idempotent (2 runs), `WealthPlatform`/`address proof` searches + chat live; remaining manual extras: primary external pinger registration and optional Vercel deploy; GitHub keepalive activates when workflow reaches default branch)
+- [x] Phase 10 — Final test suite + README/Swagger + acceptance — **DONE** (2026-12-01; offline QA PASS: backend 154 passed/2 skipped, frontend 16 passed; live acceptance `test_acceptance.py` **1 passed** against https://search-kg.onrender.com with real Pinecone/Gemini/Aura; README deployed URL updated)
 
 Done outside phase scope: golden dataset created as test source of truth (`golden_dataset/`, case IDs `gd-*`); plans moved under `docs/`; assignment branding removed from the codebase.
 
@@ -52,16 +52,16 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | Phase | Title | Depends on | Status |
 |---|---|---|---|
 | 0 | Project skeleton & config | — | ✅ Done |
-| 1 | Neo4j schema/repository + health | 0 | ⏳ Not started |
-| 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ⏳ Not started |
-| 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ⏳ Not started |
-| 4 | Search (`GET /search`) | 3 | ⏳ Not started |
-| 5 | Read endpoints | 2 (documents from 3) | ⏳ Not started |
-| 6 | Chat (`POST /chat`) | 4 | ⏳ Not started |
-| 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |
-| 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
-| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
-| 10 | Final test suite + README/Swagger + acceptance | 9 | ⏳ Not started |
+| 1 | Neo4j schema/repository + health | 0 | ✅ Done |
+| 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ✅ Done |
+| 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ✅ Done |
+| 4 | Search (`GET /search`) | 3 | ✅ Done |
+| 5 | Read endpoints | 2 (documents from 3) | ✅ Done |
+| 6 | Chat (`POST /chat`) | 4 | ✅ Done |
+| 7 | Reconciler + heartbeat + background tasks | 3 | ✅ Done |
+| 8 | Frontend (optional / plus) | 5, 6 | ✅ Done |
+| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ✅ Done (Vercel optional, pending user) |
+| 10 | Final test suite + README/Swagger + acceptance | 9 | ✅ Done |
 
 ---
 
@@ -114,6 +114,8 @@ Create the monorepo layout (PLAN.md §10) and configuration plumbing so later ph
 
 ## Phase 1 — Neo4j Schema/Repository + Health
 
+**Status: ✅ DONE** (2026-12-01) — driver factory/retry, idempotent schema bootstrap, client/document repositories, Pinecone index-check stub, and `GET /health` delivered; independent QA PASS (19 passed, 1 skipped offline; integration test passed against real Neo4j 5 Community); fix-and-retest cycles: 0.
+
 ### Purpose
 Establish the single Neo4j access layer, idempotent schema bootstrap, and the unauthenticated health check (PLAN.md §2, §3).
 
@@ -160,6 +162,8 @@ Establish the single Neo4j access layer, idempotent schema bootstrap, and the un
 
 ## Phase 2 — Auth + Clients Endpoint (`PENDING`→`ACTIVE`)
 
+**Status: ✅ DONE** (2026-12-01) — `POST /clients` with API-key auth, validation/normalisation, email-parts embedding, and `PENDING`→`ACTIVE` persistence delivered; independent QA PASS (36 passed, 1 skipped); fix cycles: 0; commit `e2b05c6`, pushed to `origin/dev`.
+
 ### Purpose
 Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and the cross-store status machine (PLAN.md §2, §4, §5.6).
 
@@ -205,6 +209,8 @@ Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and th
 ---
 
 ## Phase 3 — Documents Pipeline (SHA → Vector Dedup → Gemini Extraction/Validation → Selective Embedding → Persistence)
+
+**Status: ✅ DONE** (2026-12-01) — strict SHA → vector dedup → Gemini → validation → selective embedding → persistence pipeline delivered; independent QA PASS (74 passed, 1 skipped); fix cycles: 0; commit `231cb61`, pushed to `origin/dev`.
 
 ### Purpose
 Deliver `POST /clients/{id}/documents` as the strict ordered pipeline of PLAN.md §5 — the core ingestion path.
@@ -254,6 +260,8 @@ Deliver `POST /clients/{id}/documents` as the strict ordered pipeline of PLAN.md
 
 ## Phase 4 — Search (`GET /search`)
 
+**Status: ✅ DONE** (2026-12-01) — semantic `GET /search` (one Pinecone query, Neo4j hydration, ACTIVE only) delivered; independent QA PASS (97 passed, 1 skipped); fix cycles: 0; commit `70352b7`, pushed to `origin/dev`.
+
 ### Purpose
 Deliver purely semantic mixed client+document search (PLAN.md §6) — no keyword/BM25 anywhere.
 
@@ -293,6 +301,8 @@ Deliver purely semantic mixed client+document search (PLAN.md §6) — no keywor
 
 ## Phase 5 — Read Endpoints
 
+**Status: ✅ DONE** (2026-12-01) — `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/documents` delivered; independent QA FAIL (stale `test_app.py` route set) → fix cycle 1 → retest QA PASS (105 passed, 1 skipped); pushed to `origin/dev`.
+
 ### Purpose
 Deliver the read-only extension endpoints that expose stored data (including `PENDING` visibility) for the frontend (PLAN.md §7).
 
@@ -330,6 +340,8 @@ Deliver the read-only extension endpoints that expose stored data (including `PE
 ---
 
 ## Phase 6 — Chat (`POST /chat`)
+
+**Status: ✅ DONE** (2026-12-01) — `POST /chat` reusing the Phase 4 search pipeline, fixed no-match answer without Gemini call; independent QA PASS (123 passed, 1 skipped); fix cycles: 0; pushed to `origin/dev`.
 
 ### Purpose
 Answer natural-language questions strictly on top of the Phase 4 search pipeline (PLAN.md §6 chat extension).
@@ -373,6 +385,8 @@ Answer natural-language questions strictly on top of the Phase 4 search pipeline
 
 ## Phase 7 — Reconciler + Heartbeat + Background Tasks
 
+**Status: ✅ DONE** (2026-12-01) — startup + 10-minute reconciler for `PENDING` records and 24-hour Aura heartbeat in the same loop; independent QA PASS (134 passed, 1 skipped); fix cycles: 0; pushed to `origin/dev`.
+
 ### Purpose
 Close the consistency loop: complete leftover `PENDING` records and keep the AuraDB instance alive without user requests (PLAN.md §5.6).
 
@@ -412,6 +426,8 @@ Close the consistency loop: complete leftover `PENDING` records and keep the Aur
 ---
 
 ## Phase 8 — Frontend (Optional / Plus)
+
+**Status: ✅ DONE** (2026-12-01) — Next.js single-panel demo UI (key gate, clients, documents, search, chat) via `lib/api.ts` only; independent QA FAIL → fix cycle 1 → retest PASS (16 frontend tests, tsc clean, Next build OK); UI visually unverified; pushed to `origin/dev`.
 
 ### Purpose
 Build the minimal demo UI on Vercel Hobby that exercises every backend endpoint through the typed API client (PLAN.md §2, §10). Skipping this phase does not block backend acceptance.
@@ -456,6 +472,8 @@ Build the minimal demo UI on Vercel Hobby that exercises every backend endpoint 
 
 ## Phase 9 — Seed + docker-compose + Deploy (Render/Vercel/Keepalive)
 
+**Status: ✅ DONE** (2026-12-01) — compose, seed/Pinecone scripts, `render.yaml`, and CI/keepalive workflows delivered; offline QA PASS; live verified by the user+manager together: Pinecone index `created`→`exists`, Aura bootstrap live, Render deploy on branch `dev` at https://search-kg.onrender.com (`/health` 200 `{"status":"ok","neo4j":"ok"}`), seed run twice idempotently, semantic searches and chat verified live. `GEMINI_MODEL` set to `gemini-3.6-flash` (3.8-flash was persistently `503 high demand`; env-driven). Remaining manual extras (not blocking backend acceptance): primary external 10-min pinger registration, optional Vercel deploy, GitHub keepalive workflow dispatch (requires the workflow on the default branch). Fix cycles: 0 (offline), plus live Gemini client timeout/cache fixes `0135d29`, `5858e1c`.
+
 ### Purpose
 Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 
@@ -497,6 +515,8 @@ Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 ---
 
 ## Phase 10 — Final Test Suite + README/Swagger + Acceptance
+
+**Status: ✅ DONE** (2026-12-01) — full offline golden suite, deferred comprehensive API-key/auth matrix, Swagger polish, and README delivered; offline QA PASS (backend 154 passed, 2 skipped; frontend 16 passed, tsc clean); live acceptance `test_acceptance.py` **1 passed** against the deployed Render backend (real Pinecone/Gemini/Aura, canonical `gd-search-001`/`gd-search-002`); README lists https://search-kg.onrender.com. Fix cycles: 0.
 
 ### Purpose
 Prove the whole system against the golden dataset, finish the documentation deliverables, and run the real-service acceptance check (PLAN.md §9).
