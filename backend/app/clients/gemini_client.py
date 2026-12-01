@@ -1,5 +1,6 @@
 """Gemini structured-extraction client behind a mockable interface."""
 
+import inspect
 import json
 import logging
 from typing import Any, Protocol
@@ -8,6 +9,12 @@ logger = logging.getLogger(__name__)
 
 UNAVAILABLE_DETAIL = "llm service unavailable"
 INVALID_DETAIL = "llm service returned an invalid response"
+
+# Bound every Gemini HTTP request: the SDK default timeout is None (wait
+# forever), so a stalled/overloaded model response hangs the caller
+# indefinitely. 60s is well above observed healthy latency (~2-9s).
+HTTP_TIMEOUT_MS = 60_000
+HTTP_RETRY_ATTEMPTS = 1
 
 RESPONSE_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -67,21 +74,41 @@ class GeminiClient:
         if self._client_instance is not None:
             return self._client_instance
         if self._genai_factory is not None:
-            self._client_instance = self._genai_factory(api_key=self.api_key)
+            # Bound every request (extraction and chat) at client construction
+            # so call sites keep their shapes; legacy test factories that only
+            # accept api_key keep working unchanged.
+            try:
+                params = inspect.signature(self._genai_factory).parameters
+            except (TypeError, ValueError):
+                params = {}
+            accepts_http_options = "http_options" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+            if accepts_http_options:
+                self._client_instance = self._genai_factory(api_key=self.api_key, http_options=self._http_options())
+            else:
+                self._client_instance = self._genai_factory(api_key=self.api_key)
             return self._client_instance
         from google import genai
 
-        self._client_instance = genai.Client(api_key=self.api_key)
+        self._client_instance = genai.Client(api_key=self.api_key, http_options=self._http_options())
         return self._client_instance
+
+    def _http_options(self) -> Any:
+        """Build bounded HTTP options: finite timeout, no hidden retries."""
+        try:
+            from google.genai import types
+
+            return types.HttpOptions(timeout=HTTP_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=HTTP_RETRY_ATTEMPTS))
+        except Exception:
+            return {"timeout": HTTP_TIMEOUT_MS, "retry_options": {"attempts": HTTP_RETRY_ATTEMPTS}}
 
     def _config(self) -> Any:
         """Build the structured-output generation config."""
         try:
             from google.genai import types
 
-            return types.GenerateContentConfig(response_mime_type="application/json", response_json_schema=RESPONSE_JSON_SCHEMA)
+            return types.GenerateContentConfig(response_mime_type="application/json", response_json_schema=RESPONSE_JSON_SCHEMA, http_options=self._http_options())
         except Exception:
-            return {"response_mime_type": "application/json", "response_json_schema": RESPONSE_JSON_SCHEMA}
+            return {"response_mime_type": "application/json", "response_json_schema": RESPONSE_JSON_SCHEMA, "http_options": self._http_options()}
 
     def extract_document(self, title: str, content: str, correction_errors: list[str] | None = None) -> Any:
         """Call Gemini once for extraction plus summary, returning parsed JSON or raw text."""
