@@ -40,8 +40,8 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0; commit `70352b7`, pushed to `origin/dev`)
 - [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit `e38c161`, pushed to `origin/dev`)
 - [x] Phase 6 — Chat (`POST /chat`) — **DONE** (2026-12-01; independent QA PASS; tests: 123 passed, 1 skipped; fix cycles: 0; commit `1ff9d2a`, pushed to `origin/dev`)
-- [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit recorded in Phase 8 update)
-- [ ] Phase 8 — Frontend (optional / plus)
+- [x] Phase 7 — Reconciler + heartbeat + background tasks — **DONE** (2026-12-01; independent QA PASS; tests: 134 passed, 1 skipped; fix cycles: 0; commit `f6e3abb`, pushed to `origin/dev`)
+- [x] Phase 8 — Frontend (optional / plus) — **DONE** (2026-12-01; independent QA FAIL (503 stale data) → fix cycle 1 → retest QA PASS; frontend tests: 16 passed, tsc clean, build OK; UI visually unverified (component tests only); commit recorded in Phase 9 update)
 - [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
 - [ ] Phase 10 — Final test suite + README/Swagger + acceptance (includes deferred comprehensive API-key/auth tests per user instruction 2026-12-01 — do at the end, not per-phase)
 
@@ -59,7 +59,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 5 | Read endpoints | 2 (documents from 3) | ✅ Done |
 | 6 | Chat (`POST /chat`) | 4 | ✅ Done |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ✅ Done |
-| 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
+| 8 | Frontend (optional / plus) | 5, 6 | ✅ Done |
 | 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
 | 10 | Final test suite + README/Swagger + acceptance | 9 | ⏳ Not started |
 
@@ -426,6 +426,8 @@ Close the consistency loop: complete leftover `PENDING` records and keep the Aur
 ---
 
 ## Phase 8 — Frontend (Optional / Plus)
+
+**Status: ✅ DONE** (2026-12-01) — Next.js single-panel demo UI (key gate, clients, documents, search, chat) via `lib/api.ts` only; independent QA FAIL → fix cycle 1 → retest PASS (16 frontend tests, tsc clean, Next build OK); UI visually unverified; pushed to `origin/dev`.
 
 ### Purpose
 Build the minimal demo UI on Vercel Hobby that exercises every backend endpoint through the typed API client (PLAN.md §2, §10). Skipping this phase does not block backend acceptance.
