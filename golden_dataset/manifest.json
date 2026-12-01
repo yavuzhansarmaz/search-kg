@@ -1,11 +1,11 @@
 {
-  "name": "nevis-golden-dataset",
+  "name": "search-kg-golden-dataset",
   "version": "1.0.0",
   "source_of_truth_for": "PLAN.md implementation tests",
   "files": {
     "clients.json": "5 clients",
     "documents.json": "8 documents covering all 5 types",
-    "search_cases.json": "10 semantic search cases incl. canonical NevisWealth + address proof",
+    "search_cases.json": "10 semantic search cases incl. canonical WealthPlatform + address proof",
     "dedup_cases.json": "5 dedup cases (SHA exact, cross-client, fuzzy >0.95, below, PENDING resume)",
     "extraction_cases.json": "2 valid + 5 invalid Gemini outputs (S5.4 gate)",
     "edge_cases.json": "12 edge/auth/validation cases",

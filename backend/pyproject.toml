@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "nevis-backend"
+name = "search-kg-backend"
 version = "0.1.0"
-description = "Nevis Search API backend"
+description = "Search KG API backend"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115,<1.0",

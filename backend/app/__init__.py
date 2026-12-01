@@ -1,1 +1,1 @@
-"""Nevis Search API backend package."""
+"""Search KG API backend package."""

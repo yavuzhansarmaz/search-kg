@@ -1,6 +1,6 @@
-# search-kg — Nevis Search API
+# search-kg — Search KG API
 
-Semantic search across Nevis Wealth clients and client documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides extraction and summaries. See [PLAN.md](docs/PLAN.md) for the design and [implementation-plan.md](docs/implementation-plan.md) for the phase plan.
+Semantic search across wealth clients and their documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides extraction and summaries. See [PLAN.md](docs/PLAN.md) for the design and [implementation-plan.md](docs/implementation-plan.md) for the phase plan.
 
 ## Setup (skeleton)
 

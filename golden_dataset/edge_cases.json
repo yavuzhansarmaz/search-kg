@@ -67,7 +67,7 @@
       "input": {
         "first_name": "John",
         "last_name": "Doe",
-        "email": "JOHN.DOE@NEVISWEALTH.COM"
+        "email": "JOHN.DOE@WEALTHPLATFORM.COM"
       },
       "expected": {
         "status": 409,

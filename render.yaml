@@ -1,7 +1,7 @@
 # Placeholder skeleton; deployment is finalized in Phase 9.
 services:
   - type: web
-    name: nevis-backend
+    name: search-kg-backend
     runtime: docker
     rootDir: backend
     healthCheckPath: /health

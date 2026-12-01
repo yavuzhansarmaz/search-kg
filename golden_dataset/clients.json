@@ -10,16 +10,16 @@
       "id": "11111111-1111-4111-8111-111111111111",
       "first_name": "John",
       "last_name": "Doe",
-      "email": "john.doe@neviswealth.com",
+      "email": "john.doe@wealthplatform.com",
       "description": "Private wealth client interested in retirement planning and tax-efficient investments.",
       "social_links": [
         "https://linkedin.com/in/johndoe"
       ],
-      "_expected_embedding_text": "John Doe john.doe@neviswealth.com john doe neviswealth com Private wealth client interested in retirement planning and tax-efficient investments.",
+      "_expected_embedding_text": "John Doe john.doe@wealthplatform.com john doe wealthplatform com Private wealth client interested in retirement planning and tax-efficient investments.",
       "_expected_pinecone_metadata": {
         "kind": "client",
         "client_id": "11111111-1111-4111-8111-111111111111",
-        "email": "john.doe@neviswealth.com"
+        "email": "john.doe@wealthplatform.com"
       }
     },
     {

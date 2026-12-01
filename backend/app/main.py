@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
-    app = FastAPI(title="Nevis Search API", lifespan=lifespan)
+    app = FastAPI(title="Search KG API", lifespan=lifespan)
     origins = list(dict.fromkeys([settings.frontend_origin, "http://localhost:3000", "http://localhost:8000"]))
     app.add_middleware(
         CORSMiddleware,

@@ -1,4 +1,4 @@
-# Nevis Search API — Implementation Plan (Phase-by-Phase)
+# Search KG API — Implementation Plan (Phase-by-Phase)
 
 > Source of truth: [PLAN.md](PLAN.md) (294 lines) and [golden_dataset/](../golden_dataset/README.md). If this file and PLAN.md disagree, PLAN.md wins; if behaviour and the golden dataset disagree, the dataset wins unless PLAN.md is updated first ([golden_dataset/README.md](../golden_dataset/README.md)).
 
@@ -21,7 +21,7 @@ This document turns PLAN.md into independently verifiable implementation slices.
 |---|---|
 | Backend | Python + FastAPI; layering router → service → repository/client; routers never run Cypher or call Pinecone/Gemini directly (§10) |
 | Graph DB | Neo4j AuraDB Free in production; Neo4j 5 Community via `docker-compose.yml` locally; one driver at startup, `max_connection_lifetime=3000`, `liveness_check_timeout=300`, `keep_alive=True`, one retry on transient session-expired (§2) |
-| Vectors | Pinecone only — Neo4j nodes carry no `embedding` property and Neo4j has no vector index (§2, §3). Index `nevis-search`, 1024 dim, cosine, model `llama-text-embed-v2` (1024 output dim set explicitly on every embed call) |
+| Vectors | Pinecone only — Neo4j nodes carry no `embedding` property and Neo4j has no vector index (§2, §3). Index `search-kg`, 1024 dim, cosine, model `llama-text-embed-v2` (1024 output dim set explicitly on every embed call) |
 | LLM | Google Gemini (free tier), model name from `GEMINI_MODEL` env, one extraction+summary call plus at most one corrective retry (§5.3–§5.4) |
 | Auth | `X-API-Key` header matching `API_KEY` env on every endpoint except `GET /health`; missing/wrong key → `401` (§2) |
 | Dedup | SHA-256 exact check first, then vector dedup `> 0.95`, per client only; order SHA → vector → Gemini → validation → embedding → persistence (§5, §8) |
@@ -102,7 +102,7 @@ Establish the single Neo4j access layer, idempotent schema bootstrap, and the un
 ### Scope
 - One shared Neo4j driver created at startup with the §2 connection settings; repository calls retry a transient session-expired failure once.
 - Idempotent bootstrap: unique constraints on `Client.id`, `Document.id`, `Client.email`; plain (non-unique) index on `Document.sha256`; no vector index in Neo4j.
-- Startup verification that Pinecone index `nevis-search` exists at 1024 dim — log an error and keep serving `/health` on failure; protected endpoints later return `503 {"detail": "vector store unavailable"}` (client stub interface defined here, full client in Phase 2).
+- Startup verification that Pinecone index `search-kg` exists at 1024 dim — log an error and keep serving `/health` on failure; protected endpoints later return `503 {"detail": "vector store unavailable"}` (client stub interface defined here, full client in Phase 2).
 - `GET /health`: `RETURN 1` only; never calls Pinecone/Gemini.
 
 ### Files
@@ -163,13 +163,13 @@ Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and th
 ### Steps
 1. Add the auth dependency; exempt only `GET /health`.
 2. Implement schema-layer normalisation exactly as Scope above; backend generates UUID, clients never supply `id`/`created_at`.
-3. Build embedding text as `first_name + " " + last_name + " " + email + " " + email_parts + " " + description`, where `email_parts` splits the email on non-alphanumerics (`john.doe@neviswealth.com` → `john doe neviswealth com`).
+3. Build embedding text as `first_name + " " + last_name + " " + email + " " + email_parts + " " + description`, where `email_parts` splits the email on non-alphanumerics (`john.doe@wealthplatform.com` → `john doe wealthplatform com`).
 4. Check email existence first: `ACTIVE` → `409`; `PENDING` → resume; otherwise embed, then persist `PENDING` → upsert metadata `{kind: "client", client_id, email}` → `ACTIVE`. No vector in Neo4j; `embedding` never returned.
 5. Map any Pinecone/Neo4j failure to `503` naming the service, leaving the node `PENDING`.
 
 ### Tests
 - `golden_dataset/clients.json` (all 5 clients): create returns `201` with the `Client` shape from `schemas.json`; embedding text equals `_expected_embedding_text`; upsert uses the node UUID with `_expected_pinecone_metadata`; node ends `ACTIVE` with no `embedding` property in Neo4j.
-- `golden_dataset/edge_cases.json`: `gd-edge-004` invalid email → `422`; `gd-edge-006` `JOHN.DOE@NEVISWEALTH.COM` → `409` with `existing_id` `11111111-1111-4111-8111-111111111111`; `gd-edge-007` whitespace-only `first_name` → `422`.
+- `golden_dataset/edge_cases.json`: `gd-edge-004` invalid email → `422`; `gd-edge-006` `JOHN.DOE@WEALTHPLATFORM.COM` → `409` with `existing_id` `11111111-1111-4111-8111-111111111111`; `gd-edge-007` whitespace-only `first_name` → `422`.
 - `golden_dataset/edge_cases.json`: `gd-edge-010` missing key → `401`, `gd-edge-011` wrong key → `401` on every protected endpoint; `/health` stays open.
 - Failure tests (mocked): Pinecone fails at upsert → `503`, node stays `PENDING`, second `POST` with same email resumes to `201` without a second node.
 
@@ -182,7 +182,7 @@ Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and th
 - Phase 1.
 
 ### Risk / Note
-- Skipping `email_parts` enrichment silently breaks the canonical `NevisWealth` search (`gd-search-001`); it is not optional decoration. Keep the indexing sequence in `indexing_service.py` — Phases 3 and 7 reuse it.
+- Skipping `email_parts` enrichment silently breaks the canonical `WealthPlatform` search (`gd-search-001`); it is not optional decoration. Keep the indexing sequence in `indexing_service.py` — Phases 3 and 7 reuse it.
 
 ---
 
@@ -252,12 +252,12 @@ Deliver purely semantic mixed client+document search (PLAN.md §6) — no keywor
 
 ### Steps
 1. Validate `q` (trimmed non-empty, else `422`) and embed it via Pinecone Inference.
-2. Query `nevis-search` once with top-K 20 and no kind filter.
+2. Query `search-kg` once with top-K 20 and no kind filter.
 3. Hydrate IDs from Neo4j; drop non-`ACTIVE` records and IDs with no Neo4j node (orphan vectors); take display fields only from Neo4j, never Pinecone metadata.
 4. Truncate hydrated list to 10 preserving score order; return `200`.
 
 ### Tests
-- `golden_dataset/search_cases.json` (mocked embeddings keyed to expectations): `gd-search-001` `NevisWealth` → client `11111111-1111-4111-8111-111111111111` top; `gd-search-002` `address proof` → includes document `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`; `gd-search-003` `utility bill`, `gd-search-004` `passport identity document`, `gd-search-005` `salary payslip income`, `gd-search-006` `retirement pension planning`, `gd-search-007` `British Gas energy bill` (selectively embedded provider), `gd-search-008` `Carlos Rivera`, `gd-search-009` `driving licence`, `gd-search-010` `council tax address confirmation` — assert `expected_top`/`expected_ids` ordering, not exact scores.
+- `golden_dataset/search_cases.json` (mocked embeddings keyed to expectations): `gd-search-001` `WealthPlatform` → client `11111111-1111-4111-8111-111111111111` top; `gd-search-002` `address proof` → includes document `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`; `gd-search-003` `utility bill`, `gd-search-004` `passport identity document`, `gd-search-005` `salary payslip income`, `gd-search-006` `retirement pension planning`, `gd-search-007` `British Gas energy bill` (selectively embedded provider), `gd-search-008` `Carlos Rivera`, `gd-search-009` `driving licence`, `gd-search-010` `council tax address confirmation` — assert `expected_top`/`expected_ids` ordering, not exact scores.
 - `golden_dataset/edge_cases.json`: `gd-edge-001` empty `q` → `422`; `gd-edge-002` whitespace `q` → `422`.
 - Hydration tests: a `PENDING` record and an orphan Pinecone ID in the top-20 are dropped and the result still fills from the remaining candidates; empty index → `200 []`.
 
@@ -443,7 +443,7 @@ Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 
 ### Scope
 - `docker-compose.yml` (repo root): backend on port 8000 + Neo4j 5 Community (ports 7474/7687, credentials from `.env`, named volume); backend waits for Neo4j before schema bootstrap. Frontend is not in compose (`npm run dev` in `frontend/`).
-- `backend/scripts/create_pinecone_index.py`: one-time idempotent creation of `nevis-search` (1024, cosine); `backend/scripts/seed.py`: creates the two PDF examples through the public API using `API_BASE_URL` + `API_KEY`, safe to re-run (`409`/duplicate counts as already seeded).
+- `backend/scripts/create_pinecone_index.py`: one-time idempotent creation of `search-kg` (1024, cosine); `backend/scripts/seed.py`: creates the two PDF examples through the public API using `API_BASE_URL` + `API_KEY`, safe to re-run (`409`/duplicate counts as already seeded).
 - `render.yaml`: Docker runtime rooted at `backend/`, health check `/health`, every env var `sync: false`; AuraDB Free for Neo4j; Vercel Hobby for frontend (Phase 8).
 - Keepalive: primary external cron pinger (cron-job.org/UptimeRobot) hitting `GET /health` every 10 minutes; `.github/workflows/keepalive.yml` (`*/10 * * * *`, `workflow_dispatch`, `BACKEND_URL` repo variable, `curl --max-time 180`) as backup only. Separate backend/frontend CI workflows.
 
@@ -456,7 +456,7 @@ Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 ### Steps
 1. Write compose; verify a clean `docker compose up` reaches healthy `/health` with bootstrap applied.
 2. Write the idempotent Pinecone index script; run it twice against the free account.
-3. Write `seed.py` (John Doe client `john.doe@neviswealth.com` + his utility bill document) through the public API only.
+3. Write `seed.py` (John Doe client `john.doe@wealthplatform.com` + his utility bill document) through the public API only.
 4. Deploy backend via `render.yaml` to Render Free with env vars set in the dashboard; point the external pinger at the deployed `/health`; add the GitHub keepalive as backup.
 5. If Phase 8 was built, deploy frontend to Vercel with root `frontend/` and `NEXT_PUBLIC_API_BASE_URL` set; share the deployment URL publicly and the `API_KEY` with reviewers out of band only.
 
@@ -464,7 +464,7 @@ Make the system reproducible locally and live at $0 on free tiers (PLAN.md §9).
 - Seed idempotency: run `seed.py` twice locally — second run reports already-seeded (`409` client / duplicate document), creates no second client or document.
 - Compose smoke test: from empty volume, `/health` returns the exact Phase 1 `200` body and `POST /clients` succeeds with the API key.
 - Keepalive check: manual `workflow_dispatch` ping succeeds; deployed `/health` answers without an API key.
-- Golden link: after seeding, `GET /search?q=NevisWealth` and `GET /search?q=address+proof` return the seeded records (poll up to ~30 s per §5.6) — full proof is Phase 10.
+- Golden link: after seeding, `GET /search?q=WealthPlatform` and `GET /search?q=address+proof` return the seeded records (poll up to ~30 s per §5.6) — full proof is Phase 10.
 
 ### Acceptance Criteria (Definition of Done)
 - A reviewer can reproduce the whole stack from the README commands plus `.env.example` with only Pinecone/Gemini free-tier keys.
@@ -497,14 +497,14 @@ Prove the whole system against the golden dataset, finish the documentation deli
 
 ### Steps
 1. Run the full offline suite; fix failures at their owning phase — never weaken a golden expectation to make a test pass (dataset wins, README rule).
-2. Write the acceptance test: seed via the public API, poll `GET /search?q=NevisWealth` and `GET /search?q=address+proof` for up to ~30 s, assert the canonical records.
+2. Write the acceptance test: seed via the public API, poll `GET /search?q=WealthPlatform` and `GET /search?q=address+proof` for up to ~30 s, assert the canonical records.
 3. Finish Swagger metadata and verify Authorize accepts `X-API-Key` against the deployed backend.
-4. Write the README: setup, every env var, example requests/responses, dedup threshold `0.95`, free-tier limits (5M Pinecone tokens/month, Render 750 h, Aura 72 h pause + heartbeat), cold-start/keepalive note, why-Pinecone-and-Neo4j, and the walkthrough (seed → `NevisWealth` → `address proof` → one `POST /chat`).
+4. Write the README: setup, every env var, example requests/responses, dedup threshold `0.95`, free-tier limits (5M Pinecone tokens/month, Render 750 h, Aura 72 h pause + heartbeat), cold-start/keepalive note, why-Pinecone-and-Neo4j, and the walkthrough (seed → `WealthPlatform` → `address proof` → one `POST /chat`).
 5. Final sweep: every production file ≤ 400 lines, English only, one-line comments/docstrings (§11); no secrets in the repo.
 
 ### Tests
 - Full golden coverage — `golden_dataset/clients.json` (5 clients), `documents.json` (8 documents, 5 types), `search_cases.json` (`gd-search-001`–`gd-search-010`), `dedup_cases.json` (`gd-dedup-001`–`gd-dedup-005`), `extraction_cases.json` (`gd-extract-valid-001`–`002`, `gd-extract-invalid-001`–`005`), `edge_cases.json` (`gd-edge-001`–`gd-edge-012`), `chat_cases.json` (`gd-chat-001`–`gd-chat-004`), `schemas.json` (all 7 schemas) — every case ID is exercised by exactly the phase that owns it and re-run here.
-- Acceptance (real services): `gd-search-001` returns the `john.doe@neviswealth.com` client and `gd-search-002` returns the utility bill document after seeding; mocked embeddings cannot prove this, so this test is the semantic proof of §4 email-parts enrichment.
+- Acceptance (real services): `gd-search-001` returns the `john.doe@wealthplatform.com` client and `gd-search-002` returns the utility bill document after seeding; mocked embeddings cannot prove this, so this test is the semantic proof of §4 email-parts enrichment.
 - Docs check: Swagger UI Authorize sends `X-API-Key`; README walkthrough commands run verbatim against the deployed URL and produce the documented responses.
 
 ### Acceptance Criteria (Definition of Done)
