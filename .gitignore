@@ -4,6 +4,8 @@ __pycache__/
 *.pyc
 node_modules/
 .next/
+next-env.d.ts
+*.tsbuildinfo
 *.log
 .DS_Store
 *.pdf
