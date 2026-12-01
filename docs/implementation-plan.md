@@ -34,16 +34,16 @@ This document turns PLAN.md into independently verifiable implementation slices.
 ## Progress
 
 - [x] Phase 0 — Project skeleton & config — **DONE** (2026-12-01, commits `5096430`, `4926501`, `f49bc93`; tests: 6 passed)
-- [x] Phase 1 — Neo4j schema/repository + health — **DONE** (2026-12-01; implementation agent + independent QA PASS with real Neo4j integration verified; tests: 19 passed, 1 skipped offline; fix cycles: 0)
-- [x] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`) — **DONE** (2026-12-01; independent QA PASS; tests: 36 passed, 1 skipped; fix cycles: 0)
-- [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
-- [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0)
-- [ ] Phase 5 — Read endpoints
+- [x] Phase 1 — Neo4j schema/repository + health — **DONE** (2026-12-01; implementation agent + independent QA PASS with real Neo4j integration verified; tests: 19 passed, 1 skipped offline; fix cycles: 0; commit `c21be3d`, pushed to `origin/dev`)
+- [x] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`) — **DONE** (2026-12-01; independent QA PASS; tests: 36 passed, 1 skipped; fix cycles: 0; commit `e2b05c6`, pushed to `origin/dev`)
+- [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; commit `231cb61`, pushed to `origin/dev`; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
+- [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0; commit `70352b7`, pushed to `origin/dev`)
+- [x] Phase 5 — Read endpoints — **DONE** (2026-12-01; independent QA FAIL then fix cycle 1 (stale `test_app.py` route set), retest QA PASS; tests: 105 passed, 1 skipped; commit recorded in Phase 6 update — self-reference impossible in own commit)
 - [ ] Phase 6 — Chat (`POST /chat`)
 - [ ] Phase 7 — Reconciler + heartbeat + background tasks
 - [ ] Phase 8 — Frontend (optional / plus)
 - [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
-- [ ] Phase 10 — Final test suite + README/Swagger + acceptance
+- [ ] Phase 10 — Final test suite + README/Swagger + acceptance (includes deferred comprehensive API-key/auth tests per user instruction 2026-12-01 — do at the end, not per-phase)
 
 Done outside phase scope: golden dataset created as test source of truth (`golden_dataset/`, case IDs `gd-*`); plans moved under `docs/`; assignment branding removed from the codebase.
 
@@ -56,7 +56,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ✅ Done |
 | 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ✅ Done |
 | 4 | Search (`GET /search`) | 3 | ✅ Done |
-| 5 | Read endpoints | 2 (documents from 3) | ⏳ Not started |
+| 5 | Read endpoints | 2 (documents from 3) | ✅ Done |
 | 6 | Chat (`POST /chat`) | 4 | ⏳ Not started |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |
 | 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
@@ -162,6 +162,8 @@ Establish the single Neo4j access layer, idempotent schema bootstrap, and the un
 
 ## Phase 2 — Auth + Clients Endpoint (`PENDING`→`ACTIVE`)
 
+**Status: ✅ DONE** (2026-12-01) — `POST /clients` with API-key auth, validation/normalisation, email-parts embedding, and `PENDING`→`ACTIVE` persistence delivered; independent QA PASS (36 passed, 1 skipped); fix cycles: 0; commit `e2b05c6`, pushed to `origin/dev`.
+
 ### Purpose
 Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and the cross-store status machine (PLAN.md §2, §4, §5.6).
 
@@ -207,6 +209,8 @@ Deliver `POST /clients` end to end with API-key auth, Pinecone embedding, and th
 ---
 
 ## Phase 3 — Documents Pipeline (SHA → Vector Dedup → Gemini Extraction/Validation → Selective Embedding → Persistence)
+
+**Status: ✅ DONE** (2026-12-01) — strict SHA → vector dedup → Gemini → validation → selective embedding → persistence pipeline delivered; independent QA PASS (74 passed, 1 skipped); fix cycles: 0; commit `231cb61`, pushed to `origin/dev`.
 
 ### Purpose
 Deliver `POST /clients/{id}/documents` as the strict ordered pipeline of PLAN.md §5 — the core ingestion path.
@@ -256,6 +260,8 @@ Deliver `POST /clients/{id}/documents` as the strict ordered pipeline of PLAN.md
 
 ## Phase 4 — Search (`GET /search`)
 
+**Status: ✅ DONE** (2026-12-01) — semantic `GET /search` (one Pinecone query, Neo4j hydration, ACTIVE only) delivered; independent QA PASS (97 passed, 1 skipped); fix cycles: 0; commit `70352b7`, pushed to `origin/dev`.
+
 ### Purpose
 Deliver purely semantic mixed client+document search (PLAN.md §6) — no keyword/BM25 anywhere.
 
@@ -294,6 +300,8 @@ Deliver purely semantic mixed client+document search (PLAN.md §6) — no keywor
 ---
 
 ## Phase 5 — Read Endpoints
+
+**Status: ✅ DONE** (2026-12-01) — `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/documents` delivered; independent QA FAIL (stale `test_app.py` route set) → fix cycle 1 → retest QA PASS (105 passed, 1 skipped); pushed to `origin/dev`.
 
 ### Purpose
 Deliver the read-only extension endpoints that expose stored data (including `PENDING` visibility) for the frontend (PLAN.md §7).

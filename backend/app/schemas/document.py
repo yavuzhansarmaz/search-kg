@@ -58,6 +58,19 @@ class Document(BaseModel):
     duplicate: bool = False
 
 
+class DocumentRead(BaseModel):
+    """Document list shape without content or sha256, exposing vector_status."""
+
+    id: str
+    client_id: str
+    title: str
+    type: str
+    summary: str
+    extracted_fields: dict[str, str] = Field(default_factory=dict)
+    created_at: str
+    vector_status: str
+
+
 class GeminiExtraction(BaseModel):
     """Server-validated Gemini extraction and summary output."""
 

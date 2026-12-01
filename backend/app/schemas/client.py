@@ -74,3 +74,15 @@ class Client(BaseModel):
     email: str
     description: str = ""
     social_links: list[str] = Field(default_factory=list)
+
+
+class ClientRead(BaseModel):
+    """Client read shape exposing vector_status; embedding is never included."""
+
+    id: str
+    first_name: str
+    last_name: str
+    email: str
+    description: str = ""
+    social_links: list[str] = Field(default_factory=list)
+    vector_status: str
