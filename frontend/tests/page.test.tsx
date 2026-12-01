@@ -10,6 +10,9 @@ describe("page flows", () => {
     api.setFetcherForTests(async () => jsonResponse([]));
     render(<Page />);
     const input = await screen.findByLabelText("API key");
+    expect((input as HTMLInputElement).placeholder).toBe("$ enter api key");
+    expect(screen.queryByText("$ enter api key")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unlock" })).toBeTruthy();
     fireEvent.change(input, { target: { value: "secret-key" } });
     fireEvent.click(screen.getByText("Unlock"));
     await waitFor(() => expect(sessionStorage.getItem(api.API_KEY_STORAGE_KEY)).toBe("secret-key"));

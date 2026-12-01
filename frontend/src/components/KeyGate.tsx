@@ -5,11 +5,12 @@ export default function KeyGate({ error, onSubmit }: { error?: string; onSubmit:
   const [key, setKey] = useState("");
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (key.trim()) onSubmit(key.trim()); }}>
-      <p className="prompt">$ enter api key</p>
       <label htmlFor="api-key">API key</label>
-      <input id="api-key" type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
+      <div className="key-gate-row">
+        <input id="api-key" type="password" placeholder="$ enter api key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
+        <button type="submit">Unlock</button>
+      </div>
       {error ? <p role="alert" className="error">{error}</p> : null}
-      <button type="submit">Unlock</button>
     </form>
   );
 }

@@ -8,6 +8,9 @@ nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 button { font: inherit; background: var(--surface); border: 1px solid var(--purple); border-radius: 4px; padding: 6px 12px; cursor: pointer; color: var(--text); }
 input, textarea { font: inherit; width: 100%; padding: 8px; margin: 4px 0 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text); }
 label { display: block; color: var(--purple); }
+.key-gate-row { display: flex; gap: 8px; align-items: stretch; margin: 4px 0 12px; }
+.key-gate-row input { flex: 1 1 auto; width: auto; min-width: 0; margin: 0; }
+.key-gate-row button { flex: 0 0 auto; white-space: nowrap; }
 .banner { background: var(--surface); border: 1px solid var(--purple); border-radius: 4px; padding: 10px; margin-bottom: 16px; color: var(--purple); }
 .error { color: var(--purple); }
 .notice { background: var(--surface); color: var(--green); padding: 8px; border-radius: 4px; }
