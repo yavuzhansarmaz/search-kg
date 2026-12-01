@@ -8,10 +8,12 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.clients.gemini_client import GeminiClient
 from app.clients.pinecone_client import PineconeClient
 from app.repositories.driver import create_driver
 from app.repositories.schema import bootstrap_schema
 from app.routers import clients as clients_router_module
+from app.routers import documents as documents_router_module
 from app.routers import health as health_router_module
 from app.settings import get_settings
 
@@ -34,6 +36,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             bootstrap_schema(app.state.neo4j_driver)
         except Exception:
             logger.exception("Neo4j schema bootstrap failed; /health will report unavailable")
+    if getattr(app.state, "llm_client", None) is None:
+        app.state.llm_client = GeminiClient(api_key=settings.gemini_api_key, model=settings.gemini_model)
     vector_store = getattr(app.state, "vector_store", None)
     if vector_store is None:
         vector_store = PineconeClient(api_key=settings.pinecone_api_key)
@@ -53,7 +57,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 logger.exception("Neo4j driver close failed")
 
 
-def create_app(neo4j_driver: Any = None, vector_store: Any = None) -> FastAPI:
+def create_app(neo4j_driver: Any = None, vector_store: Any = None, llm_client: Any = None) -> FastAPI:
     """Create and configure the FastAPI application, optionally with injected fakes."""
     settings = get_settings()
     app = FastAPI(title="Search KG API", lifespan=lifespan)
@@ -67,9 +71,11 @@ def create_app(neo4j_driver: Any = None, vector_store: Any = None) -> FastAPI:
     )
     app.state.neo4j_driver = neo4j_driver
     app.state.vector_store = vector_store
+    app.state.llm_client = llm_client
     app.state.vector_store_available = False
     app.include_router(health_router_module.router)
     app.include_router(clients_router_module.router)
+    app.include_router(documents_router_module.router)
     return app
 
 
