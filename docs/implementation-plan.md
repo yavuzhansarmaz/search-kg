@@ -31,25 +31,43 @@ This document turns PLAN.md into independently verifiable implementation slices.
 | Hosting | Render Free backend (`render.yaml`), AuraDB Free, Vercel Hobby frontend (optional), keepalive `GET /health` every 10 min + daily Aura heartbeat write (§5.6, §9) |
 | Tests | `golden_dataset/` is the source of truth; fixed UUIDs/`created_at`; mocked externals offline, real-Pinecone acceptance polls up to ~30 s for eventual consistency (§5.6, §9) |
 
+## Progress
+
+- [x] Phase 0 — Project skeleton & config — **DONE** (2026-12-01, commits `5096430`, `4926501`, `f49bc93`; tests: 6 passed)
+- [ ] Phase 1 — Neo4j schema/repository + health
+- [ ] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`)
+- [ ] Phase 3 — Documents pipeline
+- [ ] Phase 4 — Search (`GET /search`)
+- [ ] Phase 5 — Read endpoints
+- [ ] Phase 6 — Chat (`POST /chat`)
+- [ ] Phase 7 — Reconciler + heartbeat + background tasks
+- [ ] Phase 8 — Frontend (optional / plus)
+- [ ] Phase 9 — Seed + docker-compose + deploy (placeholder `docker-compose.yml`/`render.yaml` shells exist from Phase 0; phase not started)
+- [ ] Phase 10 — Final test suite + README/Swagger + acceptance
+
+Done outside phase scope: golden dataset created as test source of truth (`golden_dataset/`, case IDs `gd-*`); plans moved under `docs/`; assignment branding removed from the codebase.
+
 ## Phase Overview
 
-| Phase | Title | Depends on |
-|---|---|---|
-| 0 | Project skeleton & config | — |
-| 1 | Neo4j schema/repository + health | 0 |
-| 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 |
-| 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 |
-| 4 | Search (`GET /search`) | 3 |
-| 5 | Read endpoints | 2 (documents from 3) |
-| 6 | Chat (`POST /chat`) | 4 |
-| 7 | Reconciler + heartbeat + background tasks | 3 |
-| 8 | Frontend (optional / plus) | 5, 6 |
-| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) |
-| 10 | Final test suite + README/Swagger + acceptance | 9 |
+| Phase | Title | Depends on | Status |
+|---|---|---|---|
+| 0 | Project skeleton & config | — | ✅ Done |
+| 1 | Neo4j schema/repository + health | 0 | ⏳ Not started |
+| 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ⏳ Not started |
+| 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ⏳ Not started |
+| 4 | Search (`GET /search`) | 3 | ⏳ Not started |
+| 5 | Read endpoints | 2 (documents from 3) | ⏳ Not started |
+| 6 | Chat (`POST /chat`) | 4 | ⏳ Not started |
+| 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |
+| 8 | Frontend (optional / plus) | 5, 6 | ⏳ Not started |
+| 9 | Seed + docker-compose + deploy (Render/Vercel/keepalive) | 7 (8 for Vercel) | ⏳ Not started |
+| 10 | Final test suite + README/Swagger + acceptance | 9 | ⏳ Not started |
 
 ---
 
 ## Phase 0 — Project Skeleton & Config
+
+**Status: ✅ DONE** (2026-12-01) — skeleton, `settings.py`, CORS wiring, golden loader, `.gitignore`, `.env.example`, Dockerfile and placeholder compose/render shells are in place; offline suite green (6 passed, no keys). Commits: `5096430` (first commit), `4926501`, `f49bc93`.
 
 ### Purpose
 Create the monorepo layout (PLAN.md §10) and configuration plumbing so later phases only add modules, never restructure.
@@ -82,9 +100,9 @@ Create the monorepo layout (PLAN.md §10) and configuration plumbing so later ph
 - Golden loader smoke test: `clients.json` yields 5 clients, `documents.json` yields 8 documents, `manifest.json` version `1.0.0` — asserts dataset is reachable, no case IDs asserted yet.
 
 ### Acceptance Criteria (Definition of Done)
-- `uvicorn app.main:app` (or project runner) starts and serves FastAPI's default docs page with zero routes beyond framework defaults.
-- No secret or real key anywhere in the tree; `.env.example` covers every variable in `settings.py`.
-- Offline test command runs green with no API keys set.
+- [x] `uvicorn app.main:app` (or project runner) starts and serves FastAPI's default docs page with zero routes beyond framework defaults.
+- [x] No secret or real key anywhere in the tree; `.env.example` covers every variable in `settings.py`.
+- [x] Offline test command runs green with no API keys set. (Verified 2026-12-01: 6 passed.)
 
 ### Dependencies
 - None.
