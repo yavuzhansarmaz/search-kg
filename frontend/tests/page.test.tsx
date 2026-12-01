@@ -10,11 +10,57 @@ describe("page flows", () => {
     api.setFetcherForTests(async () => jsonResponse([]));
     render(<Page />);
     const input = await screen.findByLabelText("API key");
+    expect((input as HTMLInputElement).placeholder).toBe("$ enter api key");
+    expect(screen.queryByText("$ enter api key")).toBeNull();
+    expect(screen.getByRole("button", { name: "Unlock" })).toBeTruthy();
     fireEvent.change(input, { target: { value: "secret-key" } });
     fireEvent.click(screen.getByText("Unlock"));
     await waitFor(() => expect(sessionStorage.getItem(api.API_KEY_STORAGE_KEY)).toBe("secret-key"));
     expect(localStorage.length).toBe(0);
     expect(await screen.findByText("No clients.")).toBeTruthy();
+  });
+  it("keeps the gate on a wrong key submitted at unlock, shows the error and never renders the app list", async () => {
+    api.setFetcherForTests(async () => jsonResponse({ detail: "invalid api key" }, 401));
+    render(<Page />);
+    const input = await screen.findByLabelText("API key");
+    fireEvent.change(input, { target: { value: "wrong-key" } });
+    fireEvent.click(screen.getByText("Unlock"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("401");
+    expect(await screen.findByLabelText("API key")).toBeTruthy();
+    expect(screen.queryByText("No clients.")).toBeNull();
+    expect(screen.queryByText("Clients")).toBeNull();
+    expect(sessionStorage.getItem(api.API_KEY_STORAGE_KEY)).toBeNull();
+    expect((screen.getByRole("button", { name: "Unlock" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("shows animated dots and disabled controls while unlock verification is pending, without flashing the app", async () => {
+    let resolveFetch: (v: Response) => void = () => {};
+    api.setFetcherForTests(() => new Promise<Response>((r) => { resolveFetch = r; }));
+    render(<Page />);
+    const input = await screen.findByLabelText("API key");
+    fireEvent.change(input, { target: { value: "pending-key" } });
+    fireEvent.click(screen.getByText("Unlock"));
+    await waitFor(() => expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(true));
+    const button = screen.getByRole("button") as HTMLButtonElement;
+    expect(button.textContent).toBe("...");
+    expect(button.querySelector(".loading-dots")).toBeTruthy();
+    expect((input as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByText("No clients.")).toBeNull();
+    expect(screen.queryByText("Clients")).toBeNull();
+    resolveFetch(jsonResponse([]));
+    expect(await screen.findByText("No clients.")).toBeTruthy();
+  });
+  it("stays on the gate with a banner on 503 during unlock", async () => {
+    api.setFetcherForTests(async () => jsonResponse({ detail: "embedding service unavailable" }, 503));
+    render(<Page />);
+    const input = await screen.findByLabelText("API key");
+    fireEvent.change(input, { target: { value: "some-key" } });
+    fireEvent.click(screen.getByText("Unlock"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("embedding service unavailable");
+    expect(await screen.findByLabelText("API key")).toBeTruthy();
+    expect(screen.queryByText("No clients.")).toBeNull();
+    expect((screen.getByRole("button", { name: "Unlock" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("returns to the gate on 401", async () => {
     sessionStorage.setItem(api.API_KEY_STORAGE_KEY, "bad");

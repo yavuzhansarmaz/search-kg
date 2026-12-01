@@ -13,6 +13,7 @@ import type { ChatResponse, ClientCreate, ClientRead, DocumentCreate, DocumentRe
 type View = "clients" | "detail" | "create" | "add-doc" | "search" | "chat";
 export default function Page() {
   const [ready, setReady] = useState(false); const [hasKey, setHasKey] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const [gateError, setGateError] = useState(""); const [banner, setBanner] = useState("");
   const [view, setView] = useState<View>("clients"); const [clients, setClients] = useState<ClientRead[]>([]);
   const [client, setClient] = useState<ClientRead | null>(null); const [documents, setDocuments] = useState<DocumentRead[]>([]);
@@ -30,6 +31,22 @@ export default function Page() {
   const loadClients = useCallback(async () => {
     try { setClients(await api.listClients()); setBanner(""); } catch (e) { handleError(e); }
   }, [handleError]);
+  // Unlock state machine: idle (gate) -> loading (verifying via GET /clients, gate stays)
+  // -> open only on success; -> error (gate, loading cleared) on 401/503.
+  const unlock = async (key: string) => {
+    setUnlocking(true); setGateError(""); setBanner("");
+    api.setApiKey(key);
+    try {
+      const loaded = await api.listClients();
+      setClients(loaded); setBanner(""); setView("clients"); setHasKey(true);
+    } catch (e) {
+      setHasKey(false);
+      if (e instanceof api.ApiError && e.status === 401) { api.clearApiKey(); setGateError("Invalid API key (401)."); }
+      else if (e instanceof api.ApiError && e.status === 503) { setBanner(e.detail); }
+      else if (e instanceof api.ApiError) { setGateError(e.detail); }
+      else { setGateError("Unexpected error."); }
+    } finally { setUnlocking(false); }
+  };
   useEffect(() => { setHasKey(Boolean(api.getApiKey())); setReady(true); }, []);
   useEffect(() => { if (ready && hasKey && view === "clients") void loadClients(); }, [ready, hasKey, view, loadClients]);
   const openDetail = async (id: string) => {
@@ -54,7 +71,7 @@ export default function Page() {
     setChatError(""); try { setChatResponse(await api.chat(q)); setBanner(""); } catch (e) { const d = handleError(e); if (!(e instanceof api.ApiError && e.status === 503)) setChatError(d); }
   };
   if (!ready) return <main className="panel"><p>Loading…</p></main>;
-  if (!hasKey) return <main className="panel"><h1>Search KG</h1><KeyGate error={gateError} onSubmit={(k) => { api.setApiKey(k); setGateError(""); setHasKey(true); setView("clients"); }} /></main>;
+  if (!hasKey) return <main className="panel"><h1>Search KG</h1><Banner detail={banner} /><KeyGate error={gateError} loading={unlocking} onSubmit={(k) => void unlock(k)} /></main>;
   return (
     <main className="panel">
       <h1>Search KG</h1>
