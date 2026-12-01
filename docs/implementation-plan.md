@@ -37,7 +37,7 @@ This document turns PLAN.md into independently verifiable implementation slices.
 - [x] Phase 1 — Neo4j schema/repository + health — **DONE** (2026-12-01; implementation agent + independent QA PASS with real Neo4j integration verified; tests: 19 passed, 1 skipped offline; fix cycles: 0)
 - [x] Phase 2 — Auth + Clients endpoint (`PENDING`→`ACTIVE`) — **DONE** (2026-12-01; independent QA PASS; tests: 36 passed, 1 skipped; fix cycles: 0)
 - [x] Phase 3 — Documents pipeline — **DONE** (2026-12-01; independent QA PASS; tests: 74 passed, 1 skipped; fix cycles: 0; note: `gd-dedup-004` golden input is byte-identical to its own reference doc so it SHA-hits literally — test reaches vector stage via SHA-altering suffix, QA-verified faithful; golden fix optional, not done)
-- [ ] Phase 4 — Search (`GET /search`)
+- [x] Phase 4 — Search (`GET /search`) — **DONE** (2026-12-01; independent QA PASS; tests: 97 passed, 1 skipped; fix cycles: 0)
 - [ ] Phase 5 — Read endpoints
 - [ ] Phase 6 — Chat (`POST /chat`)
 - [ ] Phase 7 — Reconciler + heartbeat + background tasks
@@ -55,7 +55,7 @@ Done outside phase scope: golden dataset created as test source of truth (`golde
 | 1 | Neo4j schema/repository + health | 0 | ✅ Done |
 | 2 | Auth + Clients endpoint (`PENDING`→`ACTIVE`) | 1 | ✅ Done |
 | 3 | Documents pipeline (SHA → vector dedup → Gemini → validation → selective embedding → persistence) | 2 | ✅ Done |
-| 4 | Search (`GET /search`) | 3 | ⏳ Not started |
+| 4 | Search (`GET /search`) | 3 | ✅ Done |
 | 5 | Read endpoints | 2 (documents from 3) | ⏳ Not started |
 | 6 | Chat (`POST /chat`) | 4 | ⏳ Not started |
 | 7 | Reconciler + heartbeat + background tasks | 3 | ⏳ Not started |

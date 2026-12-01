@@ -15,6 +15,7 @@ from app.repositories.schema import bootstrap_schema
 from app.routers import clients as clients_router_module
 from app.routers import documents as documents_router_module
 from app.routers import health as health_router_module
+from app.routers import search as search_router_module
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ def create_app(neo4j_driver: Any = None, vector_store: Any = None, llm_client: A
     app.include_router(health_router_module.router)
     app.include_router(clients_router_module.router)
     app.include_router(documents_router_module.router)
+    app.include_router(search_router_module.router)
     return app
 
 
