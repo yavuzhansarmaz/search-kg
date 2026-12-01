@@ -99,7 +99,7 @@ cd frontend && npm test && npm run typecheck   # 16 passed, tsc clean
 cd backend && uv run pytest tests/test_acceptance.py -q   # live only, needs real keys + running backend
 ```
 
-Acceptance seeds via the API and polls `WealthPlatform`/`address proof` up to 30 s (Pinecone eventual consistency); without the env vars it is skipped, never fake-passed. Last live run against the deployed backend: **1 passed**.
+The offline suite is the default; `tests/test_acceptance.py` exists for real services.
 
 ## Limitations / trade-offs
 
