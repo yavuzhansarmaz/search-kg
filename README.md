@@ -1,165 +1,110 @@
 # Search KG API
 
-Semantic search across wealth clients and their documents. Clients, documents, and relationships live in Neo4j; vectors live in Pinecone; Google Gemini provides document extraction, summaries, and chat answers. Design: [PLAN.md](docs/PLAN.md). Phase plan: [implementation-plan.md](docs/implementation-plan.md).
+Purely semantic search over wealth clients and their documents — no keyword/BM25 anywhere. Neo4j is the system of record, Pinecone holds all vectors, Gemini extracts/summarises documents in one call, and chat answers only from search results. Design: [PLAN.md](docs/PLAN.md) · Phases: [implementation-plan.md](docs/implementation-plan.md) (all phases done, live acceptance passed).
 
-Deployed backend URL: https://search-kg.onrender.com (Render Free, branch `dev`; verified live: `/health` 200, seeded searches and chat pass — see the live acceptance test). The API key is shared with reviewers out of band and is never written in this README.
+**Live:** backend https://search-kg.onrender.com · frontend https://search-kg.vercel.app · Swagger https://search-kg.onrender.com/docs (Authorize → `X-API-Key`). The API key is shared out of band only — never in this repo.
 
-## Why Pinecone + Neo4j
-
-Neo4j is the system of record: it stores client and document fields, the `HAS_DOCUMENT` relationship, and `vector_status`, and it answers graph and per-client lookups. Pinecone is the only vector store: it holds 1024-dimension cosine embeddings (`search-kg` index, `llama-text-embed-v2`) for semantic ranking. Neo4j nodes carry no `embedding` property and Neo4j has no vector index, so each store does the job it is good at and search hydrates Pinecone hits from Neo4j, keeping only `ACTIVE` records.
-
-## Setup
-
-Prerequisites: Docker with Compose, Python 3.12, Node 20 (frontend only), and free-tier Pinecone and Gemini keys for live ingestion/search (offline tests need no keys).
-
-1. Copy the environment template and fill in local values (never commit `.env`):
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Start the backend and Neo4j 5 Community:
-
-   ```bash
-   docker compose up --build
-   ```
-
-   The backend waits for Neo4j, bootstraps its schema idempotently, and serves on `http://localhost:8000`. Neo4j Browser is on `http://localhost:7474` (Bolt `7687`).
-
-3. Or run the backend without Compose: `cd backend && uv venv .venv && uv pip install -e ".[dev]" && uv run uvicorn app.main:app --reload` (a Neo4j instance must still be reachable at `NEO4J_URI`).
-
-4. Frontend (optional): `cd frontend && npm ci && npm run dev`, then open `http://localhost:3000` and enter the API key at the key gate. The key is kept only in `sessionStorage` and sent as `X-API-Key`.
-
-### Environment variables
-
-Every variable from `.env.example`; placeholders only, no real values in the repo.
-
-| Variable | Used by | Meaning |
-|---|---|---|
-| `NEO4J_URI` | backend | Neo4j Bolt URI (`bolt://neo4j:7687` in Compose, AuraDB URI when deployed) |
-| `NEO4J_USERNAME` | backend | Neo4j username |
-| `NEO4J_PASSWORD` | backend, Compose | Neo4j password; Compose requires it in `.env` |
-| `PINECONE_API_KEY` | backend | Pinecone API key (Inference embeddings + `search-kg` index) |
-| `GEMINI_API_KEY` | backend | Google Gemini API key (extraction, summaries, chat) |
-| `GEMINI_MODEL` | backend | Gemini model name |
-| `API_KEY` | backend, seed, frontend user | Reviewer-facing key required in the `X-API-Key` header on every endpoint except `GET /health` |
-| `FRONTEND_ORIGIN` | backend | Allowed CORS origin for the frontend |
-| `BACKEND_URL` | keepalive | Deployed backend base URL pinged at `/health` |
-| `API_BASE_URL` | seed | Base URL the seed script calls (local or deployed) |
-| `NEXT_PUBLIC_API_BASE_URL` | frontend | Public backend base URL (not a secret) |
-
-## Walkthrough: seed, search, and chat
-
-Start the stack, export the base URL and your key locally (do not paste the key into any committed file), then run the seed. The seed creates John Doe (`john.doe@wealthplatform.com`) and his British Gas utility bill through the public API and is safe to re-run:
+## Quick start
 
 ```bash
-export API_BASE_URL=http://localhost:8000
-export API_KEY='<your-api-key>'
-cd backend && uv run python scripts/seed.py
+cp .env.example .env   # fill in values, never commit .env
+docker compose up --build          # backend :8000, Neo4j Browser :7474
+export API_BASE_URL=http://localhost:8000 API_KEY='<your-key>'
+cd backend && uv run python scripts/seed.py   # idempotent: John Doe + British Gas bill
 ```
 
-Expected output (ids vary on a fresh database):
-
-```text
-client <client-id>: created; document <document-id>: created
-```
-
-A re-run reports `already seeded` for both. Equivalent curl calls:
-
-```bash
-curl -s -X POST "$API_BASE_URL/clients" -H "X-API-Key: $API_KEY" -H 'Content-Type: application/json' \
-  -d '{"first_name":"John","last_name":"Doe","email":"john.doe@wealthplatform.com","description":"Private wealth client interested in retirement planning and tax-efficient investments.","social_links":["https://linkedin.com/in/johndoe"]}'
-```
-
-Expected `201` response (no `embedding` field is ever returned):
-
-```json
-{"id":"<client-id>","first_name":"John","last_name":"Doe","email":"john.doe@wealthplatform.com","description":"Private wealth client interested in retirement planning and tax-efficient investments.","social_links":["https://linkedin.com/in/johndoe"]}
-```
-
-Search for the platform name. This works because the client embedding text includes the email parts (`john doe wealthplatform com`) split from the email address:
+Seed prints `created` first run, `already seeded` on re-run. Then (Pinecone is eventually consistent — wait a few seconds if a fresh record misses):
 
 ```bash
 curl -s "$API_BASE_URL/search?q=WealthPlatform" -H "X-API-Key: $API_KEY"
-```
-
-Expected `200`: the John Doe client is the top result (exact score varies):
-
-```json
-[{"kind":"client","id":"<client-id>","score":0.9,"first_name":"John","last_name":"Doe","email":"john.doe@wealthplatform.com","description":"Private wealth client interested in retirement planning and tax-efficient investments.","social_links":["https://linkedin.com/in/johndoe"]}]
-```
-
-Search for address proof. The utility bill is returned because its selectively embedded text includes the provider and address:
-
-```bash
+# → John Doe client on top (email-parts enrichment, see below)
 curl -s "$API_BASE_URL/search?q=address+proof" -H "X-API-Key: $API_KEY"
-```
-
-Expected `200`: the seeded utility-bill document is among the results:
-
-```json
-[{"kind":"document","id":"<document-id>","score":0.9,"client_id":"<client-id>","title":"Utility Bill - March 2024","type":"utility_bill","summary":"British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50.","created_at":"<timestamp>"}]
-```
-
-Ask a question in chat:
-
-```bash
+# → "Utility Bill - March 2024" document (semantic, not keyword, match)
 curl -s -X POST "$API_BASE_URL/chat" -H "X-API-Key: $API_KEY" -H 'Content-Type: application/json' \
   -d '{"question":"What address proof does John Doe have?"}'
+# → {"answer":"...British Gas...12 Baker Street...","sources":[...same shape as /search...]}
 ```
 
-Expected `200`: an `answer` grounded only in the search context, plus the same result shape as `sources`:
+Without Compose: `cd backend && uv run uvicorn app.main:app --reload` (Neo4j still required). Frontend: `cd frontend && npm ci && npm run dev` → http://localhost:3000, key kept only in `sessionStorage`.
 
-```json
-{"answer":"John Doe has a British Gas utility bill for 12 Baker Street, London, which serves as address proof.","sources":[{"kind":"document","id":"<document-id>","score":0.9,"client_id":"<client-id>","title":"Utility Bill - March 2024","type":"utility_bill","summary":"British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50.","created_at":"<timestamp>"}]}
+## Endpoints
+
+All except `GET /health` require `X-API-Key` (missing/wrong → `401`). Full contract in Swagger `/docs`.
+
+| Endpoint | Does |
+|---|---|
+| `POST /clients` | Create client; `409` if ACTIVE email exists, resumes if PENDING |
+| `POST /clients/{id}/documents` | Ingest document; `200` + `duplicate:true` if duplicate, else `201` |
+| `GET /search?q=...` | Semantic search, clients+documents mixed, max 10, `422` on empty `q` |
+| `POST /chat` | `{question}` → `{answer, sources}` grounded in search; no match → fixed answer, no LLM call |
+| `GET /clients` · `GET /clients/{id}` | List/get clients (includes `vector_status`) |
+| `GET /clients/{id}/documents` | Client's documents, newest first |
+| `GET /health` | Unauthenticated; `{"status":"ok","neo4j":"ok"}` or `503` (Neo4j only) |
+
+## Pipelines at a glance
+
+```text
+Ingest document:  SHA dedup → vector dedup (>0.95) → Gemini extract+summary
+                  → validation gate → selective embedding → PENDING → upsert → ACTIVE
+Search / chat:    embed query → one Pinecone query (top-20) → hydrate from Neo4j
+                  (ACTIVE only) → truncate to 10 → [chat: Gemini answers from these only]
+Errors:           422 validation · 404 unknown client · 409 duplicate ACTIVE email
+                  401 missing/wrong key · 503 <named service> unavailable
 ```
 
-Other endpoints: `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/documents`, `POST /clients/{id}/documents`, and unauthenticated `GET /health` returning `{"status":"ok","neo4j":"ok"}`. Full contract: Swagger UI at `https://search-kg.onrender.com/docs` (locally `http://localhost:8000/docs`); click **Authorize** and enter the key for the `ApiKeyAuth` (`X-API-Key` header) scheme. Missing or wrong keys return `401`; `GET /health` stays open.
+Layering: `backend/app/routers` → `services` → `repositories` (Cypher only) / `clients` (Pinecone, Gemini). Frontend calls go only through `frontend/src/lib/api.ts`.
 
-Note: Pinecone reads are eventually consistent, so a search immediately after seeding may briefly miss a new record; wait a few seconds and retry (the acceptance test polls for up to 30 seconds).
+## What is done differently here (and why)
 
-## Deduplication
+**(a) Purely semantic search + email-parts enrichment.** No BM25/fulltext fallback. So `WealthPlatform` can match `john.doe@wealthplatform.com`, the client embed text appends the email split on non-alphanumerics (`john doe wealthplatform com`) — a keyword index on `email` would defeat the point. Likewise `address proof` finds a `utility_bill` because meaning, not the type label, is searched.
 
-Document creation first checks SHA-256 of the normalised content per client, then vector similarity per client: a nearest cosine score **> 0.95** returns `200` with the existing document and `duplicate: true` and creates nothing new. Identical content under a different client is a new document. The 0.95 threshold is deliberately high so different bills from the same provider are not merged.
+**(b) Vectors live only in Pinecone.** Neo4j nodes carry no `embedding` property and there is no Neo4j vector index. Pinecone (`search-kg`, 1024-dim cosine, `llama-text-embed-v2`) does all similarity (search, chat, dedup); a hit returns only id+score and is hydrated from Neo4j, keeping only `ACTIVE` records — display fields never come from Pinecone metadata.
 
-## Testing
+**(c) Two-stage dedup before any LLM cost.** Per client: SHA-256 of normalised content (exact copy) → vector cosine `> 0.95` (fuzzy copy, provisional content-only embedding, discarded). Either hit returns the existing document, nothing new is created. Order is cheapest-first; Gemini/embedding for persistence run only for genuinely new documents. Same content under a different client is *not* a duplicate.
 
-Offline suites need no keys; Pinecone, Gemini, and Neo4j are faked.
+**(d) One Gemini call, hard validation gate.** Extraction+summary in a single structured-output call. Server re-validates (fixed `type` enum, per-type field allowlist, string-only values, summary limits) via `GeminiExtraction`; on failure exactly one corrective retry with the errors appended. Still invalid → `503`, no embedding computed, nothing persisted — never best-effort.
+
+**(e) Selective embedding.** Final embed text is `title + content + summary` plus only semantic extracted values (e.g. `provider`, `address`, `full_name`, `employer`). Technical values — account/document numbers, dates, periods, amounts — are excluded from both the vector and Pinecone metadata (they stay in Neo4j `extracted_fields_json`); they are already in `content`, so nothing searchable is lost.
+
+**(f) Cross-store consistency without pretending at a transaction.** There is no Pinecone↔Neo4j atomic write, so: Neo4j node `PENDING` → Pinecone upsert under the same UUID (idempotent, retried) → Neo4j `ACTIVE`. A failed step returns `503`, leaves the record `PENDING` — visible on read endpoints (so it is not silently missing) but never in search/chat/dedup. Retrying the same POST resumes it; a background reconciler (startup + every 10 min) re-embeds and completes leftovers without duplicates.
+
+**(g) Strict failure, narrow health.** If Neo4j, Pinecone or Gemini is down, the endpoint that needs it fails `503` naming the service. There is no degraded/offline mode. But `GET /health` checks only Neo4j (`RETURN 1`) — deliberately: it is pinged every 10 min and must not burn Pinecone/Gemini free quota, so their outages surface on real endpoints, not on `/health`.
+
+**(h) Two different keepalive problems, two mechanisms.** Neo4j driver: one driver at startup, `max_connection_lifetime=3000` (below Aura's 60-min idle kill), `liveness_check_timeout=300`, `keep_alive=True`, so dead pooled connections are recycled silently. Separately: a `SystemHeartbeat` *write* at most once/24h stops AuraDB Free pausing after 72h without writes, while the 10-min `/health` ping stops Render Free spinning down after 15 min idle. A read ping does not reset Aura's write timer — merging them would fix neither.
+
+**(i) $0 by construction.** No local embedding model (keeps the backend within Render Free 512 MB), Pinecone Inference free tier (hard cap, no surprise billing), Gemini free tier with model name in `GEMINI_MODEL` env (a retired/overloaded model is an env change, not a code change), AuraDB Free, Vercel Hobby. Deploy files: [render.yaml](render.yaml), [docker-compose.yml](docker-compose.yml); Pinecone index created once via `backend/scripts/create_pinecone_index.py`.
+
+**(j) Golden dataset as the test source of truth.** Tests load expectations from `golden_dataset/` by case id (`gd-search-*`, `gd-dedup-*`, `gd-extract-*`, `gd-edge-*`, `gd-chat-*`) instead of hard-coding values; if behaviour and dataset disagree, the dataset wins. Offline suite fakes Pinecone/Gemini/Neo4j; a separate real-service acceptance test proves the semantic matches mocked embeddings cannot.
+
+## Environment variables
+
+Names only — values in `.env` / Render dashboard, never committed.
+
+| Variable | Used by |
+|---|---|
+| `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` | backend (Aura deployed, `bolt://neo4j:7687` in Compose) |
+| `PINECONE_API_KEY` | backend (Inference + `search-kg` index) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | backend (extraction, summary, chat) |
+| `API_KEY` | backend, seed, frontend user (`X-API-Key`) |
+| `FRONTEND_ORIGIN` | backend (CORS) |
+| `BACKEND_URL` | keepalive workflow |
+| `API_BASE_URL` | seed script (local or deployed base URL) |
+| `NEXT_PUBLIC_API_BASE_URL` | frontend (public backend URL, not a secret) |
+
+## Tests
 
 ```bash
-cd backend && uv run pytest        # backend suite, golden-dataset driven
-cd frontend && npm test && npm run typecheck
+cd backend && uv run pytest                    # offline, no keys: 154 passed, 2 skipped
+cd frontend && npm test && npm run typecheck   # 16 passed, tsc clean
+cd backend && uv run pytest tests/test_acceptance.py -q   # live only, needs real keys + running backend
 ```
 
-Tests load expectations from `golden_dataset/` by case id (`gd-search-*`, `gd-dedup-*`, `gd-extract-*`, `gd-edge-*`, `gd-chat-*`). The comprehensive auth matrix is in `backend/tests/test_auth_comprehensive.py`, and the golden coverage audit is in `backend/tests/test_golden_coverage.py`.
+Acceptance seeds via the API and polls `WealthPlatform`/`address proof` up to 30 s (Pinecone eventual consistency); without the env vars it is skipped, never fake-passed. Last live run against the deployed backend: **1 passed**.
 
-Live acceptance (real Pinecone/Gemini/Neo4j, **not** part of the offline suite; last run against the deployed backend: **1 passed**): set `PINECONE_API_KEY`, `GEMINI_API_KEY`, `NEO4J_URI`, `API_KEY` (plus `API_BASE_URL` for the running backend), start the backend, then run:
+## Limitations / trade-offs
 
-```bash
-cd backend && uv run pytest tests/test_acceptance.py -q
-```
-
-Without those variables the acceptance test is skipped, never fake-passed. It seeds via the API and polls `WealthPlatform` and `address proof` for up to 30 seconds.
-
-## Free-tier limits, cold start, and keepalive
-
-- **Pinecone:** free tier allows 5M tokens/month for Inference embedding; the `search-kg` index is 1024-dimension cosine.
-- **Render:** Free gives 750 instance hours/month. Keeping one service awake 24/7 uses about 730 of them, leaving little headroom for a second free service.
-- **Neo4j AuraDB Free:** an instance pauses after 72 hours without activity. The backend writes a daily `SystemHeartbeat` (at most once per 24 hours, checked on the 10-minute background loop) and reconciles leftover `PENDING` records on the same loop.
-- **Cold start:** Render Free spins down after 15 minutes idle and the next request takes about 1 minute. An external scheduler (for example cron-job.org or UptimeRobot) should ping `GET /health` every 10 minutes; `.github/workflows/keepalive.yml` is a backup pinger only. `GET /health` runs only a cheap Neo4j `RETURN 1`, so pings also count as AuraDB activity without spending Pinecone or Gemini quota.
-
-## Deploy (manual steps — backend deployed and verified)
-
-1. Create a Neo4j AuraDB Free instance; note its URI, username, and password.
-2. Create a Pinecone index named `search-kg` (1024 dimensions, cosine), or run `backend/scripts/create_pinecone_index.py` once with `PINECONE_API_KEY` set.
-3. Create the Render Free web service from `render.yaml` (Docker, root `backend/`, health check `/health`) and set every env var in the Render dashboard (`sync: false` in the blueprint; values never go in the file).
-4. Set the GitHub repo variable `BACKEND_URL` to the Render URL so the backup keepalive can ping it, and configure the external 10-minute `/health` pinger.
-5. Optionally deploy the frontend on Vercel Hobby with root directory `frontend/` and `NEXT_PUBLIC_API_BASE_URL` set to the Render URL.
-6. Seed the deployed backend (`API_BASE_URL` = deployed URL), run the walkthrough above against it, and run the live acceptance test. Share the API key with reviewers out of band only. Remaining manual extras: register the primary 10-minute external pinger (cron-job.org/UptimeRobot) on `https://search-kg.onrender.com/health`, and optionally deploy the frontend to Vercel (root `frontend/`, `NEXT_PUBLIC_API_BASE_URL=https://search-kg.onrender.com`). The GitHub keepalive workflow activates once it exists on the default branch.
-
-## Layout
-
-- `backend/` — FastAPI backend (Render, root `backend/`): `app/routers` → `app/services` → `app/repositories` / `app/clients`; tests in `backend/tests/`; scripts in `backend/scripts/`.
-- `frontend/` — Next.js browser frontend (Vercel, root directory `frontend/`), source under `frontend/src/`, tests in `frontend/tests/`.
-- `golden_dataset/` — source of truth for tests; tests reference case IDs such as `gd-search-*`.
-- `docs/` — design plan ([PLAN.md](docs/PLAN.md)) and phase-by-phase [implementation-plan.md](docs/implementation-plan.md).
+- Document text leaves the system to Pinecone (embedding, US) and Google (extraction) — fine for this assignment, would need a privacy/residency review for real wealth data.
+- Pinecone reads are eventually consistent: search right after a create may briefly miss the new record.
+- Render Free cold start ~1 min after 15 min idle, mitigated (not eliminated) by the 10-min keepalive; ~730/750 free instance hours/month used by staying awake.
+- If Gemini returns persistent overload errors, switch `GEMINI_MODEL` to another free-tier Flash model — no code change.
+- Content is capped at 8000 chars (`422`, never truncated); PDF/OCR parsing is out of scope.
