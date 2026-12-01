@@ -1,0 +1,150 @@
+{
+  "_meta": {
+    "source": "PLAN.md S5.3,S5.4",
+    "version": "1.0.0",
+    "allowed_types": [
+      "utility_bill",
+      "identity_doc",
+      "address_proof",
+      "income_proof",
+      "other"
+    ],
+    "fields_by_type": {
+      "utility_bill": [
+        "provider",
+        "account_number",
+        "billing_period",
+        "amount",
+        "address"
+      ],
+      "identity_doc": [
+        "full_name",
+        "document_number",
+        "date_of_birth",
+        "expiry_date"
+      ],
+      "address_proof": [
+        "full_name",
+        "address",
+        "issuer",
+        "issue_date"
+      ],
+      "income_proof": [
+        "full_name",
+        "employer",
+        "income_amount",
+        "period"
+      ],
+      "other": "free-form snake_case, max 20"
+    }
+  },
+  "valid": [
+    {
+      "id": "gd-extract-valid-001",
+      "document_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "llm_output": {
+        "type": "utility_bill",
+        "extracted_fields": {
+          "provider": "British Gas",
+          "account_number": "BG-884739201",
+          "billing_period": "2024-03-01 to 2024-03-31",
+          "amount": "GBP 142.50",
+          "address": "12 Baker Street, London NW1 6XE"
+        },
+        "summary": "British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50."
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "gd-extract-valid-002",
+      "document_id": "34343434-3434-4343-8343-343434343434",
+      "llm_output": {
+        "type": "other",
+        "extracted_fields": {
+          "provider": "Vanguard",
+          "portfolio_type": "index funds and ISA"
+        },
+        "summary": "Vanguard investment statement for Michael Chen for Q1 2024."
+      },
+      "expected": {
+        "valid": true
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "id": "gd-extract-invalid-001",
+      "llm_output": {
+        "type": "bank_statement",
+        "extracted_fields": {},
+        "summary": "A document."
+      },
+      "expected": {
+        "valid": false,
+        "status_after_retry": 503,
+        "detail": "llm service returned an invalid response",
+        "persist_called": false,
+        "embed_called": false
+      },
+      "reason": "unknown type"
+    },
+    {
+      "id": "gd-extract-invalid-002",
+      "llm_output": {
+        "type": "utility_bill",
+        "extracted_fields": {
+          "provider": "British Gas",
+          "iban": "GB00"
+        },
+        "summary": "Bill."
+      },
+      "expected": {
+        "valid": false,
+        "status_after_retry": 503
+      },
+      "reason": "unexpected extracted key for type"
+    },
+    {
+      "id": "gd-extract-invalid-003",
+      "llm_output": {
+        "type": "utility_bill",
+        "extracted_fields": {
+          "provider": "British Gas",
+          "amount": 142.5
+        },
+        "summary": "Bill."
+      },
+      "expected": {
+        "valid": false,
+        "status_after_retry": 503
+      },
+      "reason": "numeric extracted value, must be string"
+    },
+    {
+      "id": "gd-extract-invalid-004",
+      "llm_output": {
+        "type": "utility_bill",
+        "extracted_fields": {
+          "provider": "British Gas"
+        },
+        "summary": "   "
+      },
+      "expected": {
+        "valid": false,
+        "status_after_retry": 503
+      },
+      "reason": "empty summary"
+    },
+    {
+      "id": "gd-extract-invalid-005",
+      "llm_output_raw": "not json at all",
+      "expected": {
+        "valid": false,
+        "status_after_retry": 503
+      },
+      "reason": "unparseable output"
+    }
+  ]
+}

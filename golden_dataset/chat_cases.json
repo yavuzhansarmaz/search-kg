@@ -1,0 +1,50 @@
+{
+  "_meta": {
+    "source": "PLAN.md S6 chat extension",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "id": "gd-chat-001",
+      "question": "What address proof does John Doe have?",
+      "expected_source_ids": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      ],
+      "expected_answer_contains_any": [
+        "utility bill",
+        "British Gas",
+        "12 Baker Street"
+      ]
+    },
+    {
+      "id": "gd-chat-002",
+      "question": "Who works for the NHS?",
+      "expected_source_ids": [
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "expected_answer_contains_any": [
+        "Jane Smith",
+        "NHS"
+      ]
+    },
+    {
+      "id": "gd-chat-003",
+      "question": "What documents does Carlos Rivera have?",
+      "expected_source_ids": [
+        "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        "ffffffff-ffff-4fff-8fff-ffffffffffff"
+      ]
+    },
+    {
+      "id": "gd-chat-004",
+      "question": "Tell me about someone",
+      "setup": "empty index / no search results",
+      "expected": {
+        "answer": "No matching clients or documents found.",
+        "sources": [],
+        "gemini_called": false
+      }
+    }
+  ]
+}

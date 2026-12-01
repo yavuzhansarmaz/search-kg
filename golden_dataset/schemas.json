@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "source": "PLAN.md S3-S7 + assignment OpenAPI",
+  "schemas": {
+    "ClientCreate": {
+      "type": "object",
+      "required": [
+        "first_name",
+        "last_name",
+        "email"
+      ],
+      "properties": {
+        "first_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "last_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "description": {
+          "type": "string",
+          "default": ""
+        },
+        "social_links": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+    "Client": {
+      "type": "object",
+      "required": [
+        "id",
+        "first_name",
+        "last_name",
+        "email",
+        "description",
+        "social_links"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "first_name": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "description": {
+          "type": "string"
+        },
+        "social_links": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "DocumentCreate": {
+      "type": "object",
+      "required": [
+        "title",
+        "content"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      },
+      "additionalProperties": false
+    },
+    "Document": {
+      "type": "object",
+      "required": [
+        "id",
+        "client_id",
+        "title",
+        "content",
+        "type",
+        "extracted_fields",
+        "summary",
+        "created_at",
+        "duplicate"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "client_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "utility_bill",
+            "identity_doc",
+            "address_proof",
+            "income_proof",
+            "other"
+          ]
+        },
+        "extracted_fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duplicate": {
+          "type": "boolean"
+        }
+      }
+    },
+    "SearchResult": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "score"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "client",
+            "document"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "score": {
+          "type": "number"
+        }
+      }
+    },
+    "ChatRequest": {
+      "type": "object",
+      "required": [
+        "question"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ChatResponse": {
+      "type": "object",
+      "required": [
+        "answer",
+        "sources"
+      ],
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "_meta": {
+    "source": "PLAN.md S6",
+    "schema": "SearchResult[]",
+    "version": "1.0.0",
+    "note": "Integration (real Pinecone) proves semantic rank; unit tests use mocked embeddings keyed to these expectations. score is cosine, not asserted exactly except ordering."
+  },
+  "cases": [
+    {
+      "id": "gd-search-001",
+      "query": "NevisWealth",
+      "expected_top": {
+        "kind": "client",
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "expected_ids": [
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      "reason": "S4 email_parts enrichment: john.doe@neviswealth.com -> john doe neviswealth com"
+    },
+    {
+      "id": "gd-search-002",
+      "query": "address proof",
+      "expected_top_any": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+      ],
+      "expected_ids": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+      ],
+      "must_include": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "reason": "Canonical example: address proof must return utility bill (gd-doc British Gas) though content lacks that phrase"
+    },
+    {
+      "id": "gd-search-003",
+      "query": "utility bill",
+      "expected_top": {
+        "kind": "document",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "expected_ids": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "ffffffff-ffff-4fff-8fff-ffffffffffff"
+      ]
+    },
+    {
+      "id": "gd-search-004",
+      "query": "passport identity document",
+      "expected_top": {
+        "kind": "document",
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      },
+      "expected_ids": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ]
+    },
+    {
+      "id": "gd-search-005",
+      "query": "salary payslip income",
+      "expected_ids": [
+        "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "12121212-1212-4121-8121-121212121212"
+      ]
+    },
+    {
+      "id": "gd-search-006",
+      "query": "retirement pension planning",
+      "expected_ids": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222"
+      ]
+    },
+    {
+      "id": "gd-search-007",
+      "query": "British Gas energy bill",
+      "expected_top": {
+        "kind": "document",
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      },
+      "reason": "Provider is selectively embedded (S5.5)"
+    },
+    {
+      "id": "gd-search-008",
+      "query": "Carlos Rivera",
+      "expected_top": {
+        "kind": "client",
+        "id": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    {
+      "id": "gd-search-009",
+      "query": "driving licence",
+      "expected_top": {
+        "kind": "document",
+        "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+      }
+    },
+    {
+      "id": "gd-search-010",
+      "query": "council tax address confirmation",
+      "expected_top": {
+        "kind": "document",
+        "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+      }
+    }
+  ]
+}
