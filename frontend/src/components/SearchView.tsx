@@ -34,7 +34,8 @@ export default function SearchView({ onSearch }: { onSearch: (q: string) => Prom
     setBusy(true);
     setTurns((prev) => [...prev, { id, query, pending: true }]);
     try {
-      const results = await onSearch(query);
+      // Show only the top 5; lower ranks are usually irrelevant.
+      const results = (await onSearch(query)).slice(0, 5);
       setTurns((prev) => prev.map((t) => (t.id === id ? { id, query, results, pending: false } : t)));
     } catch (err) {
       // 503 remounts this view via threadEpoch; keep non-503 errors in-thread.

@@ -146,6 +146,29 @@ describe("page flows", () => {
     expect(screen.queryByText(answer)).toBeNull();
     expect(screen.queryByText(/Utility Bill - March 2024/)).toBeNull();
   });
+  it("shows a loading animation on the clicked client row while detail loads", async () => {
+    sessionStorage.setItem(api.API_KEY_STORAGE_KEY, "k");
+    const c = goldenClient("11111111-1111-4111-8111-111111111111"); const clientRead = { ...c, vector_status: "ACTIVE" };
+    const pending: { url: string; resolve: (v: Response) => void }[] = [];
+    api.setFetcherForTests(async (url: any) => {
+      const u = String(url);
+      if (u.includes(`/clients/${c.id}`)) return new Promise<Response>((resolve) => { pending.push({ url: u, resolve }); });
+      if (u.includes("/clients")) return jsonResponse([clientRead]);
+      return jsonResponse([]);
+    });
+    api.setFetchRetryForTests({ sleep: async () => {} });
+    render(<Page />);
+    fireEvent.click(await screen.findByText("Clients"));
+    const row = await screen.findByText("Doe, John");
+    fireEvent.click(row);
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("loading");
+    expect(status.querySelector(".loading-dots")).toBeTruthy();
+    expect(pending.length).toBe(2);
+    for (const p of pending) p.resolve(jsonResponse(p.url.includes("/documents") ? [] : clientRead));
+    expect(await screen.findByText("John Doe")).toBeTruthy();
+    api.setFetchRetryForTests(null);
+  });
   it("renders the 409 create-client state with existing_id", async () => {
     sessionStorage.setItem(api.API_KEY_STORAGE_KEY, "k");
     const existingId = "11111111-1111-4111-8111-111111111111";
