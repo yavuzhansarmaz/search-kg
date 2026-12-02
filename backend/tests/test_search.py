@@ -94,6 +94,7 @@ class FakeVectorStore:
         self.custom_results = None
         self.last_text = None
         self.embed_calls = []
+        self.embed_input_types = []
         self.query_calls = []
         self.upsert_calls = []
         self.fail_embed = False
@@ -103,9 +104,10 @@ class FakeVectorStore:
         """Report the fake index as available."""
         return True
 
-    def embed(self, text):
-        """Record the text and return a deterministic 1024-dimension vector."""
+    def embed(self, text, input_type="passage"):
+        """Record the text and input_type and return a deterministic 1024-dimension vector."""
         self.embed_calls.append(text)
+        self.embed_input_types.append(input_type)
         self.last_text = text
         if self.fail_embed:
             raise RuntimeError("pinecone embed down")
@@ -217,6 +219,18 @@ def test_padded_query_is_trimmed_before_embedding(harness):
     response = client.get("/search", params={"q": f"  {case['query']}  "}, headers=AUTH)
     assert response.status_code == 200 and store.embed_calls == [case["query"]]
     assert [item["id"] for item in response.json()] == expected_ids(case)
+
+
+def test_search_embeds_query_with_query_input_type(harness):
+    """Regression: llama-text-embed-v2 is asymmetric — a search query embedded
+    as "passage" ranks short client texts above the matching documents
+    (live: "address proof" returned clients 0.31-0.44 over utility bills).
+    Search/chat queries must embed with input_type="query"; stored
+    client/document texts keep input_type="passage"."""
+    client, _app, _driver, store, _llm = harness
+    response = client.get("/search", params={"q": "address proof"}, headers=AUTH)
+    assert response.status_code == 200
+    assert store.embed_input_types == ["query"]
 
 
 def test_empty_index_returns_200_empty_list(harness):
