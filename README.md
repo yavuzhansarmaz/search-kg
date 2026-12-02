@@ -93,7 +93,7 @@ Names only — values in `.env` / Render dashboard, never committed.
 
 ```bash
 cd backend && uv run pytest                    # offline, no keys: 154 passed, 2 skipped
-cd frontend && npm test && npm run typecheck   # 16 passed, tsc clean
+cd frontend && npm test && npm run typecheck   # 23 passed, tsc clean
 cd backend && uv run pytest tests/test_acceptance.py -q   # live only, needs real keys + running backend
 ```
 
