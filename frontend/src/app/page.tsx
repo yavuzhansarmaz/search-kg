@@ -63,10 +63,22 @@ export default function Page() {
   };
   const submitDocument = async (payload: DocumentCreate) => {
     if (!client) return;
-    try { const r = await api.createDocument(client.id, payload); setBanner("");
-      if (r.status === 200 && r.document.duplicate) setDocForm({ duplicateId: r.document.id }); else setDocForm({ createdId: r.document.id });
-      const docs = await api.listDocuments(client.id); setDocuments(docs);
-    } catch (e) { if (e instanceof api.ApiError && e.status === 503) { handleError(e); setDocForm({}); } else setDocForm({ error: handleError(e) }); }
+    try {
+      const r = await api.createDocument(client.id, payload);
+      setBanner("");
+      const docs = await api.listDocuments(client.id);
+      setDocuments(docs);
+      if (r.status === 200 && r.document.duplicate) {
+        setDocForm({ duplicateId: r.document.id });
+        return;
+      }
+      setDocForm({});
+      setView("detail");
+    } catch (e) {
+      // Document create depends on Gemini; keep the form mounted so a transient 503 is retryable.
+      if (e instanceof api.ApiError && e.status === 401) { handleError(e); return; }
+      setDocForm({ error: e instanceof api.ApiError ? e.detail : "Unexpected error." });
+    }
   };
   const doSearch = async (q: string): Promise<SearchResult[]> => {
     try {
@@ -119,7 +131,7 @@ export default function Page() {
     </main>
   );
   return (
-    <main className="panel panel--app">
+    <main className={`panel panel--app${view === "create" || view === "detail" ? " panel--tall" : ""}`}>
       <header className="brand-block brand-block--compact">
         <h1>KG Search API</h1>
         <nav className="top-nav" aria-label="Primary">
@@ -171,7 +183,13 @@ export default function Page() {
       {view === "clients" && !banner ? <ClientList clients={clients} onSelect={(id) => void openDetail(id)} onCreate={() => { setClientForm({}); setView("create"); }} /> : null}
       {view === "detail" && client ? <ClientDetail client={client} documents={documents} onAddDocument={() => { setDocForm({}); setView("add-doc"); }} onBack={() => setView("clients")} /> : null}
       {view === "create" ? <ClientForm state={clientForm} onSubmit={(p) => void submitClient(p)} onBack={() => { setClientForm({}); setView("clients"); }} /> : null}
-      {view === "add-doc" && client ? <DocumentForm state={docForm} onSubmit={(p) => void submitDocument(p)} /> : null}
+      {view === "add-doc" && client ? (
+        <DocumentForm
+          state={docForm}
+          onSubmit={submitDocument}
+          onBack={() => { setDocForm({}); setView("detail"); }}
+        />
+      ) : null}
       {/* Keep Search/Chat mounted so thread history survives tab switches until refresh/503. */}
       <div hidden={view !== "search" || Boolean(banner)}>
         <SearchView key={`search-${threadEpoch}`} onSearch={doSearch} />

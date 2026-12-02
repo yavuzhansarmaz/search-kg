@@ -11,13 +11,15 @@ export function ClientList({ clients, onSelect, onCreate }: { clients: ClientRea
             <p className="chat-empty-hint">Add a client to start indexing their documents.</p>
           </div>
         ) : (
-          <ul className="results results--clients">
+          <ul className="client-rows">
             {clients.map((c) => (
-              <li key={c.id} className="result">
-                <button type="button" className="result-link" onClick={() => onSelect(c.id)}>
-                  {c.last_name}, {c.first_name}
+              <li key={c.id}>
+                <button type="button" className="client-row" onClick={() => onSelect(c.id)}>
+                  <span className="client-row-name">{c.last_name}, {c.first_name}</span>
+                  <span className="client-row-sep" aria-hidden="true">·</span>
+                  <span className="client-row-meta">{c.email}</span>
+                  <span className="client-row-status">[<span className="status-active">{c.vector_status}</span>]</span>
                 </button>
-                <div className="detail">{c.email} [{c.vector_status}]</div>
               </li>
             ))}
           </ul>
@@ -33,43 +35,59 @@ export function ClientList({ clients, onSelect, onCreate }: { clients: ClientRea
 export function ClientDetail({ client, documents, onAddDocument, onBack }: { client: ClientRead; documents: DocumentRead[]; onAddDocument: () => void; onBack: () => void }) {
   return (
     <section className="chat">
-      <div className="view-toolbar">
-        <button type="button" className="text-action" onClick={onBack}>← Clients</button>
-        <button type="button" className="text-action" onClick={onAddDocument}>Add document</button>
-      </div>
       <div className="chat-thread">
-        <div className="chat-msg chat-msg--assistant">
-          <span className="chat-role">Client</span>
-          <div className="chat-bubble">
-            <h2 className="detail-title">{client.first_name} {client.last_name}</h2>
-            <p className="detail-meta">{client.email} · {client.vector_status}</p>
-            {client.description ? <p className="detail-body">{client.description}</p> : null}
-            {client.social_links.length ? (
-              <ul className="detail-links">
-                {client.social_links.map((l) => <li key={l}>{l}</li>)}
-              </ul>
-            ) : null}
+        <header className="client-id">
+          <div className="client-id-top">
+            <h2 className="client-id-name">
+              {client.first_name} {client.last_name}
+              {client.description ? <span className="client-id-desc"> ({client.description})</span> : null}
+            </h2>
+            <span className="client-id-status">{client.vector_status}</span>
           </div>
-        </div>
+          <p className="client-id-email">
+            <span className="prompt" aria-hidden="true">$</span> {client.email}
+          </p>
+          {client.social_links.length ? (
+            <ul className="client-id-links">
+              {client.social_links.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+          ) : null}
+        </header>
         <div className="chat-sources">
           <h3>Documents</h3>
           {documents.length === 0 ? (
             <p className="chat-empty-hint">No documents.</p>
           ) : (
-            <ul className="results">
+            <ul className="doc-entries">
               {documents.map((d) => (
-                <li key={d.id} className="result">
-                  <span>{d.title}</span> <span className="kind">{d.type}</span>
-                  <div className="detail">{d.summary}</div>
-                  <div className="detail">{d.created_at} [{d.vector_status}]</div>
-                  {Object.entries(d.extracted_fields).map(([k, v]) => (
-                    <div className="detail" key={k}>{k}: {v}</div>
-                  ))}
+                <li key={d.id} className="doc-entry">
+                  <div className="doc-entry-head">
+                    <h4 className="doc-entry-title">{d.title}</h4>
+                    <span className="doc-entry-status">
+                      [<span className={d.vector_status === "ACTIVE" ? "status-active" : undefined}>{d.vector_status}</span>]
+                    </span>
+                  </div>
+                  <p className="doc-entry-type">{d.type}</p>
+                  {d.summary ? <p className="doc-entry-summary">{d.summary}</p> : null}
+                  {Object.keys(d.extracted_fields).length ? (
+                    <ul className="doc-entry-fields">
+                      {Object.entries(d.extracted_fields).map(([k, v]) => (
+                        <li key={k}>
+                          <span className="doc-entry-key">{k}</span>
+                          <span className="doc-entry-val">{v}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
         </div>
+      </div>
+      <div className="chat-footer">
+        <button type="button" className="text-action" onClick={onBack}>← Clients</button>
+        <button type="button" className="text-action" onClick={onAddDocument}>+ Add document</button>
       </div>
     </section>
   );
