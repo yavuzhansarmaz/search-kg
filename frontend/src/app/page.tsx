@@ -18,6 +18,7 @@ export default function Page() {
   const [view, setView] = useState<View>("chat"); const [clients, setClients] = useState<ClientRead[]>([]);
   const [client, setClient] = useState<ClientRead | null>(null); const [documents, setDocuments] = useState<DocumentRead[]>([]);
   const [clientForm, setClientForm] = useState<ClientFormState>({}); const [docForm, setDocForm] = useState<DocumentFormState>({});
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
   const [threadEpoch, setThreadEpoch] = useState(0);
   const handleError = useCallback((err: unknown): string => {
     if (err instanceof api.ApiError) {
@@ -54,8 +55,12 @@ export default function Page() {
   useEffect(() => { if (ready && hasKey) void loadClients(); }, [ready, hasKey, loadClients]);
   useEffect(() => { if (ready && hasKey && view === "clients") void loadClients(); }, [ready, hasKey, view, loadClients]);
   const openDetail = async (id: string) => {
+    // Show a loading state on the clicked row while detail+documents load;
+    // a cold backend can take ~1 min and must not look frozen.
+    setDetailLoadingId(id);
     try { const [c, docs] = await Promise.all([api.getClient(id), api.listDocuments(id)]); setClient(c); setDocuments(docs); setBanner(""); setView("detail"); }
     catch (e) { handleError(e); }
+    finally { setDetailLoadingId(null); }
   };
   const submitClient = async (payload: ClientCreate) => {
     try { await api.createClient(payload); setClientForm({}); setBanner(""); await loadClients(); setView("clients"); }
@@ -180,7 +185,7 @@ export default function Page() {
         </nav>
       </header>
       <Banner detail={banner} />
-      {view === "clients" && !banner ? <ClientList clients={clients} onSelect={(id) => void openDetail(id)} onCreate={() => { setClientForm({}); setView("create"); }} /> : null}
+      {view === "clients" && !banner ? <ClientList clients={clients} loadingId={detailLoadingId} onSelect={(id) => void openDetail(id)} onCreate={() => { setClientForm({}); setView("create"); }} /> : null}
       {view === "detail" && client ? <ClientDetail client={client} documents={documents} onAddDocument={() => { setDocForm({}); setView("add-doc"); }} onBack={() => setView("clients")} /> : null}
       {view === "create" ? <ClientForm state={clientForm} onSubmit={(p) => void submitClient(p)} onBack={() => { setClientForm({}); setView("clients"); }} /> : null}
       {view === "add-doc" && client ? (

@@ -12,10 +12,25 @@ SELECTED_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _email_parts(email: str) -> str:
+    """Split an email on non-alphanumerics into readable tokens."""
+    return " ".join(part for part in re.split(r"[^0-9A-Za-z]+", email) if part)
+
+
 def build_client_embedding_text(first_name: str, last_name: str, email: str, description: str) -> str:
     """Build the exact client embedding text with email-parts enrichment."""
-    email_parts = " ".join(part for part in re.split(r"[^0-9A-Za-z]+", email) if part)
-    return first_name + " " + last_name + " " + email + " " + email_parts + " " + description
+    return first_name + " " + last_name + " " + email + " " + _email_parts(email) + " " + description
+
+
+def build_owner_embedding_text(first_name: str, last_name: str, email: str) -> str:
+    """Build the owner segment appended to document embedding texts.
+
+    Links a document vector to its owner so name/company queries
+    ("John Doe Nevis Wealth address proof") reach the document, not only
+    the client: company/domain terms live in the client record, so the
+    document text must carry the owner's name and email parts too.
+    """
+    return f"Client: {first_name} {last_name}. {email} {_email_parts(email)}"
 
 
 def select_extracted_fields(doc_type: str, extracted_fields: dict[str, str]) -> dict[str, str]:
@@ -30,14 +45,23 @@ def _label(key: str) -> str:
     return key.replace("_", " ").title()
 
 
-def build_document_embedding_text(title: str, content: str, summary: str, doc_type: str, extracted_fields: dict[str, str]) -> str:
-    """Build title plus content plus summary with the labelled selective tail."""
+def build_document_embedding_text(title: str, content: str, summary: str, doc_type: str, extracted_fields: dict[str, str], owner_text: str = "") -> str:
+    """Build the owner header, title plus content plus summary, selective tail, owner footer.
+
+    The owner segment frames the text (header and footer, like a
+    letterhead): measured live, framing lifts the owner's document above
+    the short client record on name/company queries ("Jane Smith address
+    proof": 0.43 vs client 0.37), where a suffix alone stays below it.
+    """
     base = f"{title} {content} {summary}"
     selected = select_extracted_fields(doc_type, extracted_fields)
-    if not selected:
-        return base
-    tail = ". ".join(f"{_label(key)}: {value}" for key, value in selected.items())
-    return f"{base} {tail}"
+    text = base
+    if selected:
+        tail = ". ".join(f"{_label(key)}: {value}" for key, value in selected.items())
+        text = f"{base} {tail}"
+    if owner_text:
+        text = f"{owner_text}. {text} {owner_text}"
+    return text
 
 
 def build_document_metadata(client_id: str, doc_type: str, extracted_fields: dict[str, str]) -> dict:

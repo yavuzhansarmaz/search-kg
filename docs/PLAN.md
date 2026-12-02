@@ -155,6 +155,8 @@ Order matters: extraction and validation always run before this final embedding.
 - `other`: string values whose key is not technical (keys containing `id`, `number`, `date`, `time`, `timestamp`, `expiry`, or `amount` are excluded)
 
 The same selected values are what Pinecone stores as record metadata next to the vector (§5.6), together with `kind`, `client_id`, and `type`; technical fields remain only in Neo4j's `extracted_fields_json`.
+
+The embedding text is framed by an owner segment — `Client: <first> <last>. <email> <email parts>` (same email-parts split as §4) as header and footer — linking the document vector to its owner, so name/company queries (`John Doe Nevis Wealth address proof`) reach the person's document and not only their client record. When the embedding text changes, existing vectors are rebuilt once with the idempotent `backend/scripts/reembed_documents.py` backfill (same UUIDs, no duplicates).
 Embed via Pinecone Inference. Note this is a second embedding call per document (the dedup embedding in 5.2 covers `content` only); the 5M-token free allowance absorbs this easily.
 
 ### 5.6 Persistence (Pinecone + Neo4j, no atomic transaction)
@@ -177,7 +179,7 @@ The same three-step sequence persists clients (§4, step 4): Neo4j `PENDING` →
 **Output:** `200` + ranked array (clients and documents mixed), at most 10 results in total. No `limit` parameter. No matches → `200` with an empty array. Empty/whitespace `q` → `422`.
 
 Result schema (one item shape, fields by `kind`):
-- Common: `{kind: "client"|"document", id, score}` where `score` is the cosine similarity.
+- Common: `{kind: "client"|"document", id, score}` where `score` is the ranking score: the cosine similarity, except a document whose owner client is among the same matches is multiplied by `1 + 0.5 * owner_cosine` (graph rerank over `(Client)-[:HAS_DOCUMENT]->(Document)` — pure cosine ranks a short client record above its owner's long document on identity-heavy queries like `John Doe address proof Nevis Wealth`; the multiplier is bounded by the document's own cosine, so a pure identity query like `Nevis Wealth` still returns the client first).
 - Client item: `first_name, last_name, email, description, social_links`.
 - Document item: `client_id, title, type, summary, created_at` (`content` and `embedding` are never returned in search results).
 
@@ -185,7 +187,7 @@ Steps:
 1. Embed `q` via Pinecone Inference.
 2. Query the Pinecone index `search-kg` once, top-K 20, no kind filter — client and document vectors share one index and one embedding space, so a single ranked list is natural. (The metadata on each record still carries `kind` for display and for filtered queries like dedup.)
 3. Hydrate the returned IDs from Neo4j, keeping only `ACTIVE` records (§5.6) and dropping any ID with no Neo4j record; take display fields from Neo4j, never from Pinecone metadata.
-4. Truncate the hydrated list to 10 (the extra candidates from step 2 absorb any dropped non-`ACTIVE` hits) and return it in Pinecone's score order, in the schema above. The `duplicate` field (§5) is a response-only field on document creation, never stored in Neo4j.
+4. Apply the owner-match multiplier above, sort by ranking score, and truncate to 10 (the extra candidates from step 2 absorb any dropped non-`ACTIVE` hits), in the schema above. The `duplicate` field (§5) is a response-only field on document creation, never stored in Neo4j.
 
 Keyword / BM25 is not used. Client search (the `WealthPlatform` example) is also handled by the same vector search.
 

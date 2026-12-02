@@ -3,7 +3,10 @@
 import hashlib
 
 from app.services.document_service import build_embedding_text, build_pinecone_metadata, compute_sha256, select_extracted_fields
+from app.services.embedding_text import build_owner_embedding_text
 from tests.conftest import load_golden
+
+CLIENTS = {client["id"]: client for client in load_golden("clients.json")["clients"]}
 
 
 def test_all_golden_documents_sha_embedding_and_metadata():
@@ -13,10 +16,14 @@ def test_all_golden_documents_sha_embedding_and_metadata():
         assert hashlib.sha256(golden["_normalized_content_for_sha"].encode()).hexdigest() == golden["sha256"]
         selected = select_extracted_fields(golden["type"], golden["extracted_fields"])
         assert selected == golden["_expected_selected_fields"]
-        text = build_embedding_text(golden["title"], golden["content"], golden["summary"], golden["type"], golden["extracted_fields"])
+        owner = CLIENTS[golden["client_id"]]
+        owner_text = build_owner_embedding_text(owner["first_name"], owner["last_name"], owner["email"])
+        assert owner_text == golden["_expected_owner_text"]
+        text = build_embedding_text(golden["title"], golden["content"], golden["summary"], golden["type"], golden["extracted_fields"], owner_text=owner_text)
         assert text == golden["_expected_embedding_text"]
+        assert text.startswith(owner_text) and text.endswith(owner_text)
         base = f"{golden['title']} {golden['content']} {golden['summary']}"
-        tail = text[len(base):]
+        tail = text[text.index(base) + len(base):]
         for included in golden["_expected_embedding_includes"]:
             assert included in text
             if included in selected.values():

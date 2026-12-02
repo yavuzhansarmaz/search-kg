@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.services import search_service
-from app.services.indexing_service import reconcile_pending, run_background_loop
+from app.services.indexing_service import reconcile_pending, reembed_documents, run_background_loop
 from app.settings import get_settings
 from tests.conftest import load_golden
 
@@ -78,6 +78,8 @@ class FakeDriver:
             return [FakeRecord(c=dict(node)) for node in self.clients.values() if node["vector_status"] == "PENDING"]
         if "MATCH (d:Document {vector_status: 'PENDING'})" in cypher:
             return [FakeRecord(d=dict(node)) for node in self.documents.values() if node["vector_status"] == "PENDING"]
+        if "MATCH (d:Document) RETURN d" in cypher:
+            return [FakeRecord(d=dict(node)) for node in self.documents.values()]
         if "SET d.vector_status" in cypher:
             node = self.documents.get(parameters["id"])
             if node is None:
@@ -204,6 +206,25 @@ def test_failed_upsert_leaves_document_pending_for_next_run():
     assert reconcile_pending(driver, store) == {"clients": 0, "documents": 0}
     assert driver.documents[golden["id"]]["vector_status"] == "PENDING" and len(driver.documents) == 1
     assert len(store.upsert_calls) == 3 and {call[0] for call in store.upsert_calls} == {golden["id"]}
+
+
+def test_reembed_documents_rebuilds_active_vectors_with_owner_segment():
+    """Backfill: an ACTIVE document stored before the owner segment existed is
+    re-embedded under the same id with text ending in _expected_owner_text, so
+    name/company queries (e.g. "John Doe Nevis Wealth address proof") reach it.
+    Running it again re-upserts the same id — no new nodes or vectors."""
+    driver, store = FakeDriver(), FakeVectorStore()
+    seed_client(driver, golden_client("11111111-1111-4111-8111-111111111111"))
+    golden = golden_document("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    seed_document(driver, golden, status="ACTIVE")
+    assert reembed_documents(driver, store) == {"documents": 1}
+    assert store.embed_calls == [golden["_expected_embedding_text"]]
+    assert store.embed_calls[0].startswith(golden["_expected_owner_text"]) and store.embed_calls[0].endswith(golden["_expected_owner_text"])
+    vector_id, _vector, metadata = store.upsert_calls[-1]
+    assert vector_id == golden["id"] and metadata == golden["_expected_pinecone_metadata"]
+    assert len(driver.documents) == 1 and driver.documents[golden["id"]]["vector_status"] == "ACTIVE"
+    assert reembed_documents(driver, store) == {"documents": 1}
+    assert {call[0] for call in store.upsert_calls} == {golden["id"]} and len(driver.documents) == 1
 
 
 def test_background_loop_runs_at_startup_then_every_interval_until_cancelled():

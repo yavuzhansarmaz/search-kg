@@ -1,7 +1,7 @@
 // Client list and detail views; receive data and callbacks only.
 import type { ClientRead, DocumentRead } from "../lib/types";
 
-export function ClientList({ clients, onSelect, onCreate }: { clients: ClientRead[]; onSelect: (id: string) => void; onCreate: () => void }) {
+export function ClientList({ clients, loadingId, onSelect, onCreate }: { clients: ClientRead[]; loadingId?: string | null; onSelect: (id: string) => void; onCreate: () => void }) {
   return (
     <section className="chat">
       <div className="chat-thread">
@@ -14,11 +14,17 @@ export function ClientList({ clients, onSelect, onCreate }: { clients: ClientRea
           <ul className="client-rows">
             {clients.map((c) => (
               <li key={c.id}>
-                <button type="button" className="client-row" onClick={() => onSelect(c.id)}>
+                <button type="button" className="client-row" onClick={() => onSelect(c.id)} disabled={loadingId !== null && loadingId !== undefined} aria-busy={loadingId === c.id || undefined}>
                   <span className="client-row-name">{c.last_name}, {c.first_name}</span>
                   <span className="client-row-sep" aria-hidden="true">·</span>
                   <span className="client-row-meta">{c.email}</span>
                   <span className="client-row-status">[<span className="status-active">{c.vector_status}</span>]</span>
+                  {loadingId === c.id ? (
+                    <span className="client-row-loading" role="status">
+                      <span className="prompt" aria-hidden="true">$</span> loading
+                      <span className="loading-dots" aria-label="Loading client"><span>.</span><span>.</span><span>.</span></span>
+                    </span>
+                  ) : null}
                 </button>
               </li>
             ))}

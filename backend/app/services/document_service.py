@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.clients.gemini_client import INVALID_DETAIL, UNAVAILABLE_DETAIL as LLM_UNAVAILABLE_DETAIL
 from app.repositories import client_repo, document_repo
 from app.schemas.document import FIELDS_BY_TYPE, DocumentCreate, GeminiExtraction
-from app.services.embedding_text import SELECTED_FIELDS, TECHNICAL_KEY_PARTS, build_document_embedding_text as build_embedding_text, build_document_metadata as build_pinecone_metadata, parse_extracted_fields as _parse_extracted_fields, select_extracted_fields
+from app.services.embedding_text import SELECTED_FIELDS, TECHNICAL_KEY_PARTS, build_document_embedding_text as build_embedding_text, build_document_metadata as build_pinecone_metadata, build_owner_embedding_text, parse_extracted_fields as _parse_extracted_fields, select_extracted_fields
 from app.services.indexing_service import ServiceUnavailableError, embed_text, index_document, query_vectors
 
 DATABASE_UNAVAILABLE_DETAIL = "database unavailable"
@@ -90,11 +90,19 @@ def _extract_with_retry(llm: Any, title: str, content: str) -> GeminiExtraction:
     raise ServiceUnavailableError(INVALID_DETAIL)
 
 
+def _owner_text(driver: Any, client_id: str) -> str:
+    """Build the owner segment for one document from its client node, if found."""
+    owner = _db(client_repo.get_client_by_id, driver, client_id)
+    if owner is None:
+        return ""
+    return build_owner_embedding_text(owner["first_name"], owner["last_name"], owner["email"])
+
+
 def _resume_pending(driver: Any, vector_store: Any, node: dict, *, vector_store_available: bool) -> dict:
     """Complete a PENDING document from stored fields and return it with duplicate false."""
     extracted = _parse_extracted_fields(node)
     doc_type = str(node["type"])
-    text = build_embedding_text(node["title"], node["content"], node["summary"], doc_type, extracted)
+    text = build_embedding_text(node["title"], node["content"], node["summary"], doc_type, extracted, owner_text=_owner_text(driver, str(node["client_id"])))
     vector = embed_text(vector_store, text, vector_store_available=vector_store_available)
     metadata = build_pinecone_metadata(str(node["client_id"]), doc_type, extracted)
     active = index_document(driver, vector_store, document=dict(node), vector=vector, metadata=metadata, create_pending=False, vector_store_available=vector_store_available)
@@ -136,7 +144,8 @@ def create_document(driver: Any, vector_store: Any, llm: Any, client_id: str, pa
         return document_response(hit, duplicate=True), 200
     extraction = _extract_with_retry(llm, title, content)
     extracted = dict(extraction.extracted_fields)
-    text = build_embedding_text(title, content, extraction.summary, extraction.type, extracted)
+    owner_text = build_owner_embedding_text(client["first_name"], client["last_name"], client["email"])
+    text = build_embedding_text(title, content, extraction.summary, extraction.type, extracted, owner_text=owner_text)
     vector = embed_text(vector_store, text, vector_store_available=vector_store_available)
     now = (now_factory or (lambda: datetime.now(timezone.utc)))()
     created_at = now.isoformat().replace("+00:00", "Z") if hasattr(now, "isoformat") else str(now)
