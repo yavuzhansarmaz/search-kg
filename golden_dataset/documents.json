@@ -3,7 +3,7 @@
     "source": "PLAN.md S3,S5.3-S5.6",
     "schema": "Document",
     "version": "1.0.0",
-    "note": "sha256 = SHA256(lowercase,strip,collapse-whitespace content) per S5.1. _expected_embedding_* encode S5.5 selective embedding: technical values excluded. API never returns sha256/embedding."
+    "note": "sha256 = SHA256(lowercase,strip,collapse-whitespace content) per S5.1. _expected_embedding_* encode S5.5 selective embedding: technical values excluded. API never returns sha256/embedding. _expected_embedding_text is framed by the owner segment (header and footer) (_expected_owner_text: Client name + email + email parts) linking the document vector to its owner."
   },
   "documents": [
     {
@@ -24,7 +24,7 @@
       "sha256": "fd4454ad3aa12515ace4d3cc9150628ece01ed27134d7a91ef9ba8bf8d1c1962",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "british gas utility bill. account holder: john doe. service address: 12 baker street, london nw1 6xe. this utility bill confirms gas and electricity supply for the billing period 1 march 2024 to 31 march 2024. amount due: gbp 142.50. account number: bg-884739201. please pay by 15 april 2024.",
-      "_expected_embedding_text": "Utility Bill - March 2024 British Gas utility bill. Account holder: John Doe. Service address: 12 Baker Street, London NW1 6XE. This utility bill confirms gas and electricity supply for the billing period 1 March 2024 to 31 March 2024. Amount due: GBP 142.50. Account number: BG-884739201. Please pay by 15 April 2024. British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50. Provider: British Gas. Address: 12 Baker Street, London NW1 6XE",
+      "_expected_embedding_text": "Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com. Utility Bill - March 2024 British Gas utility bill. Account holder: John Doe. Service address: 12 Baker Street, London NW1 6XE. This utility bill confirms gas and electricity supply for the billing period 1 March 2024 to 31 March 2024. Amount due: GBP 142.50. Account number: BG-884739201. Please pay by 15 April 2024. British Gas utility bill for John Doe at 12 Baker Street, London for March 2024, amount GBP 142.50. Provider: British Gas. Address: 12 Baker Street, London NW1 6XE Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com",
       "_expected_embedding_includes": [
         "British Gas",
         "12 Baker Street, London NW1 6XE"
@@ -44,7 +44,8 @@
         "type": "utility_bill",
         "provider": "British Gas",
         "address": "12 Baker Street, London NW1 6XE"
-      }
+      },
+      "_expected_owner_text": "Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com"
     },
     {
       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
@@ -63,7 +64,7 @@
       "sha256": "1b1f8a5d625e9627dfd26ac11513fe8459f60b0aa0701206fb03e6e97d4a4d51",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "united kingdom passport. full name: john doe. passport number: uk-502938475. date of birth: 14 may 1985. expiry date: 20 june 2032. issuing authority: hm passport office. this identity document confirms the identity and nationality of the holder.",
-      "_expected_embedding_text": "Passport - John Doe United Kingdom passport. Full name: John Doe. Passport number: UK-502938475. Date of birth: 14 May 1985. Expiry date: 20 June 2032. Issuing authority: HM Passport Office. This identity document confirms the identity and nationality of the holder. UK passport identity document for John Doe, expiring 20 June 2032. Full Name: John Doe",
+      "_expected_embedding_text": "Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com. Passport - John Doe United Kingdom passport. Full name: John Doe. Passport number: UK-502938475. Date of birth: 14 May 1985. Expiry date: 20 June 2032. Issuing authority: HM Passport Office. This identity document confirms the identity and nationality of the holder. UK passport identity document for John Doe, expiring 20 June 2032. Full Name: John Doe Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com",
       "_expected_embedding_includes": [
         "John Doe"
       ],
@@ -80,7 +81,8 @@
         "client_id": "11111111-1111-4111-8111-111111111111",
         "type": "identity_doc",
         "full_name": "John Doe"
-      }
+      },
+      "_expected_owner_text": "Client: John Doe. john.doe@wealthplatform.com john doe wealthplatform com"
     },
     {
       "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
@@ -99,7 +101,7 @@
       "sha256": "462b9cc4a0333c1c7341e3438861e704fae631966181192b057f6e871ff0306b",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "nhs trust payslip. employee: jane smith. employer: nhs trust london. position: consultant physician. gross monthly income: gbp 8200. net pay: gbp 5410. pay period: february 2024. this payslip serves as proof of income and employment.",
-      "_expected_embedding_text": "Payslip - February 2024 NHS Trust payslip. Employee: Jane Smith. Employer: NHS Trust London. Position: Consultant Physician. Gross monthly income: GBP 8200. Net pay: GBP 5410. Pay period: February 2024. This payslip serves as proof of income and employment. NHS Trust payslip for Jane Smith for February 2024 showing monthly income. Full Name: Jane Smith. Employer: NHS Trust London",
+      "_expected_embedding_text": "Client: Jane Smith. jane.smith@example.com jane smith example com. Payslip - February 2024 NHS Trust payslip. Employee: Jane Smith. Employer: NHS Trust London. Position: Consultant Physician. Gross monthly income: GBP 8200. Net pay: GBP 5410. Pay period: February 2024. This payslip serves as proof of income and employment. NHS Trust payslip for Jane Smith for February 2024 showing monthly income. Full Name: Jane Smith. Employer: NHS Trust London Client: Jane Smith. jane.smith@example.com jane smith example com",
       "_expected_embedding_includes": [
         "Jane Smith",
         "NHS Trust London"
@@ -118,7 +120,8 @@
         "type": "income_proof",
         "full_name": "Jane Smith",
         "employer": "NHS Trust London"
-      }
+      },
+      "_expected_owner_text": "Client: Jane Smith. jane.smith@example.com jane smith example com"
     },
     {
       "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
@@ -137,7 +140,7 @@
       "sha256": "83c18dfdb92ce90f287b36a86d53f6757e62d42d417b33f72c5b8ee161a3c5a4",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "westminster city council council tax bill. taxpayer: jane smith. property address: 48 kensington gardens, london w8 4na. issuer: westminster city council. issue date: 5 march 2024. annual council tax charge for band f property. this document confirms the residential address of the taxpayer.",
-      "_expected_embedding_text": "Council Tax Bill 2024 Westminster City Council council tax bill. Taxpayer: Jane Smith. Property address: 48 Kensington Gardens, London W8 4NA. Issuer: Westminster City Council. Issue date: 5 March 2024. Annual council tax charge for band F property. This document confirms the residential address of the taxpayer. Westminster council tax bill for Jane Smith at 48 Kensington Gardens, London, issued March 2024. Full Name: Jane Smith. Address: 48 Kensington Gardens, London W8 4NA. Issuer: Westminster City Council",
+      "_expected_embedding_text": "Client: Jane Smith. jane.smith@example.com jane smith example com. Council Tax Bill 2024 Westminster City Council council tax bill. Taxpayer: Jane Smith. Property address: 48 Kensington Gardens, London W8 4NA. Issuer: Westminster City Council. Issue date: 5 March 2024. Annual council tax charge for band F property. This document confirms the residential address of the taxpayer. Westminster council tax bill for Jane Smith at 48 Kensington Gardens, London, issued March 2024. Full Name: Jane Smith. Address: 48 Kensington Gardens, London W8 4NA. Issuer: Westminster City Council Client: Jane Smith. jane.smith@example.com jane smith example com",
       "_expected_embedding_includes": [
         "Jane Smith",
         "48 Kensington Gardens, London W8 4NA",
@@ -158,7 +161,8 @@
         "full_name": "Jane Smith",
         "address": "48 Kensington Gardens, London W8 4NA",
         "issuer": "Westminster City Council"
-      }
+      },
+      "_expected_owner_text": "Client: Jane Smith. jane.smith@example.com jane smith example com"
     },
     {
       "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
@@ -177,7 +181,7 @@
       "sha256": "e04620da3fcd9bc889f7892c0f9354d77c6badf544487a2b0847445e32181aef",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "uk driving licence. full name: carlos rivera. licence number: river-849302847. date of birth: 2 november 1990. expiry date: 10 january 2031. categories: b, be. issuing authority: dvla. this identity document confirms identity and driving entitlement.",
-      "_expected_embedding_text": "Driving Licence - Carlos Rivera UK driving licence. Full name: Carlos Rivera. Licence number: RIVER-849302847. Date of birth: 2 November 1990. Expiry date: 10 January 2031. Categories: B, BE. Issuing authority: DVLA. This identity document confirms identity and driving entitlement. UK driving licence identity document for Carlos Rivera, expiring January 2031. Full Name: Carlos Rivera",
+      "_expected_embedding_text": "Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com. Driving Licence - Carlos Rivera UK driving licence. Full name: Carlos Rivera. Licence number: RIVER-849302847. Date of birth: 2 November 1990. Expiry date: 10 January 2031. Categories: B, BE. Issuing authority: DVLA. This identity document confirms identity and driving entitlement. UK driving licence identity document for Carlos Rivera, expiring January 2031. Full Name: Carlos Rivera Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com",
       "_expected_embedding_includes": [
         "Carlos Rivera"
       ],
@@ -194,7 +198,8 @@
         "client_id": "33333333-3333-4333-8333-333333333333",
         "type": "identity_doc",
         "full_name": "Carlos Rivera"
-      }
+      },
+      "_expected_owner_text": "Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com"
     },
     {
       "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
@@ -214,7 +219,7 @@
       "sha256": "b54f84873dde5f375bf932be8ce17811d258692c1b129f525a490b5754fc1090",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "octopus energy electricity bill. account holder: carlos rivera. service address: 7 king road, manchester m14 5ab. electricity supply for billing period 1 april 2024 to 30 april 2024. amount due: gbp 98.75. account number: oe-112938475. supplier: octopus energy.",
-      "_expected_embedding_text": "Electricity Bill - April 2024 Octopus Energy electricity bill. Account holder: Carlos Rivera. Service address: 7 King Road, Manchester M14 5AB. Electricity supply for billing period 1 April 2024 to 30 April 2024. Amount due: GBP 98.75. Account number: OE-112938475. Supplier: Octopus Energy. Octopus Energy electricity bill for Carlos Rivera in Manchester for April 2024. Provider: Octopus Energy. Address: 7 King Road, Manchester M14 5AB",
+      "_expected_embedding_text": "Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com. Electricity Bill - April 2024 Octopus Energy electricity bill. Account holder: Carlos Rivera. Service address: 7 King Road, Manchester M14 5AB. Electricity supply for billing period 1 April 2024 to 30 April 2024. Amount due: GBP 98.75. Account number: OE-112938475. Supplier: Octopus Energy. Octopus Energy electricity bill for Carlos Rivera in Manchester for April 2024. Provider: Octopus Energy. Address: 7 King Road, Manchester M14 5AB Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com",
       "_expected_embedding_includes": [
         "Octopus Energy",
         "7 King Road, Manchester M14 5AB"
@@ -234,7 +239,8 @@
         "type": "utility_bill",
         "provider": "Octopus Energy",
         "address": "7 King Road, Manchester M14 5AB"
-      }
+      },
+      "_expected_owner_text": "Client: Carlos Rivera. carlos.rivera@example.com carlos rivera example com"
     },
     {
       "id": "12121212-1212-4121-8121-121212121212",
@@ -253,7 +259,7 @@
       "sha256": "004945cad2da6db51ae6f9985605bb96a36969b9bf3352392a2b52cfadf95b54",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "techcorp ltd employment confirmation letter. employee: emma wilson. employer: techcorp ltd. role: product manager. annual income: gbp 68000. employment start date: 1 september 2022. this letter confirms current employment and income for mortgage application purposes.",
-      "_expected_embedding_text": "Employment Letter - Emma Wilson TechCorp Ltd employment confirmation letter. Employee: Emma Wilson. Employer: TechCorp Ltd. Role: Product Manager. Annual income: GBP 68000. Employment start date: 1 September 2022. This letter confirms current employment and income for mortgage application purposes. TechCorp employment letter confirming Emma Wilson income and role. Full Name: Emma Wilson. Employer: TechCorp Ltd",
+      "_expected_embedding_text": "Client: Emma Wilson. emma.wilson@outlook.com emma wilson outlook com. Employment Letter - Emma Wilson TechCorp Ltd employment confirmation letter. Employee: Emma Wilson. Employer: TechCorp Ltd. Role: Product Manager. Annual income: GBP 68000. Employment start date: 1 September 2022. This letter confirms current employment and income for mortgage application purposes. TechCorp employment letter confirming Emma Wilson income and role. Full Name: Emma Wilson. Employer: TechCorp Ltd Client: Emma Wilson. emma.wilson@outlook.com emma wilson outlook com",
       "_expected_embedding_includes": [
         "Emma Wilson",
         "TechCorp Ltd"
@@ -272,7 +278,8 @@
         "type": "income_proof",
         "full_name": "Emma Wilson",
         "employer": "TechCorp Ltd"
-      }
+      },
+      "_expected_owner_text": "Client: Emma Wilson. emma.wilson@outlook.com emma wilson outlook com"
     },
     {
       "id": "34343434-3434-4343-8343-343434343434",
@@ -289,7 +296,7 @@
       "sha256": "9a9f694cd7ce299a59309d90db54d43d2ea44ab69e263c66e2278581b4429a29",
       "vector_status": "ACTIVE",
       "_normalized_content_for_sha": "vanguard investment account statement. account holder: michael chen. portfolio includes index funds and isa holdings. quarter: q1 2024. total portfolio value and performance summary enclosed. this statement summarises investments held with vanguard.",
-      "_expected_embedding_text": "Investment Statement Q1 2024 Vanguard investment account statement. Account holder: Michael Chen. Portfolio includes index funds and ISA holdings. Quarter: Q1 2024. Total portfolio value and performance summary enclosed. This statement summarises investments held with Vanguard. Vanguard investment statement for Michael Chen for Q1 2024. Portfolio Type: index funds and ISA",
+      "_expected_embedding_text": "Client: Michael Chen. michael.chen@yahoo.com michael chen yahoo com. Investment Statement Q1 2024 Vanguard investment account statement. Account holder: Michael Chen. Portfolio includes index funds and ISA holdings. Quarter: Q1 2024. Total portfolio value and performance summary enclosed. This statement summarises investments held with Vanguard. Vanguard investment statement for Michael Chen for Q1 2024. Portfolio Type: index funds and ISA Client: Michael Chen. michael.chen@yahoo.com michael chen yahoo com",
       "_expected_embedding_includes": [
         "index funds and ISA"
       ],
@@ -304,7 +311,8 @@
         "client_id": "55555555-5555-4555-8555-555555555555",
         "type": "other",
         "portfolio_type": "index funds and ISA"
-      }
+      },
+      "_expected_owner_text": "Client: Michael Chen. michael.chen@yahoo.com michael chen yahoo com"
     }
   ]
 }

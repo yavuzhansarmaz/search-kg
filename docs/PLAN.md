@@ -155,6 +155,8 @@ Order matters: extraction and validation always run before this final embedding.
 - `other`: string values whose key is not technical (keys containing `id`, `number`, `date`, `time`, `timestamp`, `expiry`, or `amount` are excluded)
 
 The same selected values are what Pinecone stores as record metadata next to the vector (§5.6), together with `kind`, `client_id`, and `type`; technical fields remain only in Neo4j's `extracted_fields_json`.
+
+The embedding text is framed by an owner segment — `Client: <first> <last>. <email> <email parts>` (same email-parts split as §4) as header and footer — linking the document vector to its owner, so name/company queries (`John Doe Nevis Wealth address proof`) reach the person's document and not only their client record. When the embedding text changes, existing vectors are rebuilt once with the idempotent `backend/scripts/reembed_documents.py` backfill (same UUIDs, no duplicates).
 Embed via Pinecone Inference. Note this is a second embedding call per document (the dedup embedding in 5.2 covers `content` only); the 5M-token free allowance absorbs this easily.
 
 ### 5.6 Persistence (Pinecone + Neo4j, no atomic transaction)

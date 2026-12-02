@@ -11,7 +11,7 @@ from neo4j.exceptions import ConstraintError
 
 from app.clients.pinecone_client import EXPECTED_DIMENSION, UNAVAILABLE_DETAIL
 from app.repositories import client_repo, document_repo, heartbeat_repo
-from app.services.embedding_text import build_client_embedding_text, build_client_metadata, build_document_embedding_text, build_document_metadata, parse_extracted_fields
+from app.services.embedding_text import build_client_embedding_text, build_client_metadata, build_document_embedding_text, build_document_metadata, build_owner_embedding_text, parse_extracted_fields
 
 logger = logging.getLogger(__name__)
 
@@ -187,13 +187,49 @@ def reconcile_pending(driver: Any, vector_store: Any, *, vector_store_available:
         try:
             extracted = parse_extracted_fields(node)
             doc_type = str(node["type"])
-            text = build_document_embedding_text(node["title"], node["content"], node["summary"], doc_type, extracted)
+            text = build_document_embedding_text(node["title"], node["content"], node["summary"], doc_type, extracted, owner_text=_owner_text(driver, str(node["client_id"])))
             vector = embed_text(vector_store, text, vector_store_available=vector_store_available)
             metadata = build_document_metadata(str(node["client_id"]), doc_type, extracted)
             index_document(driver, vector_store, document=dict(node), vector=vector, metadata=metadata, create_pending=False, vector_store_available=vector_store_available, sleeper=sleeper)
             completed["documents"] += 1
         except Exception:
             logger.exception("Reconciler left document %s PENDING", node.get("id"))
+    return completed
+
+
+def _owner_text(driver: Any, client_id: str) -> str:
+    """Build the owner segment for one document from its client node, if found."""
+    owner = client_repo.get_client_by_id(driver, client_id)
+    if owner is None:
+        return ""
+    return build_owner_embedding_text(owner["first_name"], owner["last_name"], owner["email"])
+
+
+def reembed_documents(driver: Any, vector_store: Any, *, vector_store_available: bool = True, sleeper: Callable[[float], None] = lambda _seconds: None) -> dict:
+    """Re-embed every stored document under its existing UUID (one-time backfill).
+
+    Used when the document embedding text changes (e.g. the owner segment
+    was added): stored fields are rebuilt into the current text, re-embedded,
+    and upserted under the same id, so no duplicate nodes or vectors arise
+    and reruns are safe.
+    """
+    completed = {"documents": 0}
+    try:
+        documents = document_repo.list_all_documents(driver)
+    except Exception:
+        logger.exception("Re-embed could not scan documents")
+        return completed
+    for node in documents:
+        try:
+            extracted = parse_extracted_fields(node)
+            doc_type = str(node["type"])
+            text = build_document_embedding_text(node["title"], node["content"], node["summary"], doc_type, extracted, owner_text=_owner_text(driver, str(node["client_id"])))
+            vector = embed_text(vector_store, text, vector_store_available=vector_store_available)
+            metadata = build_document_metadata(str(node["client_id"]), doc_type, extracted)
+            index_document(driver, vector_store, document=dict(node), vector=vector, metadata=metadata, create_pending=False, vector_store_available=vector_store_available, sleeper=sleeper)
+            completed["documents"] += 1
+        except Exception:
+            logger.exception("Re-embed left document %s unchanged", node.get("id"))
     return completed
 
 
