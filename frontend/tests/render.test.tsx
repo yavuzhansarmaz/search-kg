@@ -22,7 +22,7 @@ describe("search rendering", () => {
   it("renders chat answer with sources under it (gd-chat-001)", () => {
     const c = caseById(chatCases, "gd-chat-001"); const sourceId = c.expected_source_ids[0];
     const answer = `John Doe has a ${c.expected_answer_contains_any[1]} utility bill for 12 Baker Street.`;
-    render(<ChatView response={{ answer, sources: [docResult(sourceId, 0.95)] as any }} onAsk={() => {}} />);
+    render(<ChatView response={{ answer, sources: [docResult(sourceId, 0.95)] as any }} onAsk={async () => ({ answer, sources: [] })} />);
     expect(screen.getByText(answer)).toBeTruthy(); expect(screen.getByText("Sources")).toBeTruthy();
     expect(screen.getByText(/Utility Bill - March 2024/)).toBeTruthy(); expect(screen.getByText(sourceId)).toBeTruthy();
   });
