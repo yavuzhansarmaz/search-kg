@@ -233,6 +233,28 @@ def test_search_embeds_query_with_query_input_type(harness):
     assert store.embed_input_types == ["query"]
 
 
+def test_owner_bonus_ranks_strong_owner_match_documents_first(harness):
+    """Graph rerank: a document whose owner client matches the same query is
+    boosted by cosine * (1 + 0.5 * owner_cosine), so "John Doe address
+    proof Nevis Wealth" returns his utility bill above the client record
+    itself, while a document whose owner did not match is not boosted."""
+    client, _app, _driver, store, _llm = harness
+    owner = CLIENTS["11111111-1111-4111-8111-111111111111"]
+    owned_doc = DOCUMENTS["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]
+    other_doc = DOCUMENTS["ffffffff-ffff-4fff-8fff-ffffffffffff"]
+    store.custom_results = [
+        {"id": owner["id"], "score": 0.90, "metadata": {}},
+        {"id": other_doc["id"], "score": 0.85, "metadata": {}},
+        {"id": owned_doc["id"], "score": 0.80, "metadata": {}},
+    ]
+    response = client.get("/search", params={"q": "John Doe address proof WealthPlatform"}, headers=AUTH)
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["id"] for item in body] == [owned_doc["id"], owner["id"], other_doc["id"]]
+    assert body[0]["score"] == pytest.approx(0.80 * (1 + 0.5 * 0.90))
+    assert body[2]["score"] == pytest.approx(0.85)
+
+
 def test_empty_index_returns_200_empty_list(harness):
     """No Pinecone matches returns 200 with an empty array."""
     client, _app, _driver, store, llm = harness
@@ -257,8 +279,11 @@ def test_hydration_drops_pending_and_orphans_and_fills_to_ten(harness):
     response = client.get("/search", params={"q": SEARCH_CASES[0]["query"]}, headers=AUTH)
     assert response.status_code == 200
     body = response.json()
-    assert len(body) == 10 and [item["id"] for item in body] == active_ids[:10]
+    # Ranking may reorder via the owner bonus, but dropped ids never appear
+    # and the list still fills to 10 ACTIVE results sorted by returned score.
+    assert len(body) == 10 and {item["id"] for item in body} <= set(active_ids)
     assert not ({item["id"] for item in body} & set(dropped))
+    assert [item["score"] for item in body] == sorted((item["score"] for item in body), reverse=True)
 
 
 def test_limit_parameter_is_not_supported_and_does_not_truncate(harness):
@@ -278,7 +303,8 @@ def test_search_service_function_returns_top_ten_for_chat_reuse(harness):
     active_ids = [*CLIENTS, *DOCUMENTS]
     store.custom_results = [{"id": item_id, "score": 0.99 - 0.01 * index, "metadata": {}} for index, item_id in enumerate(active_ids)]
     results = search(driver, store, SEARCH_CASES[0]["query"])
-    assert [item["id"] for item in results] == active_ids[:10] and len(results) == 10
+    assert len(results) == 10 and {item["id"] for item in results} <= set(active_ids)
+    assert [item["score"] for item in results] == sorted((item["score"] for item in results), reverse=True)
     assert len(store.query_calls) == 1 and store.query_calls[0][1] == 20 and store.query_calls[0][2] is None
 
 

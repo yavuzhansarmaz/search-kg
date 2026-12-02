@@ -8,6 +8,16 @@ from app.services.indexing_service import ServiceUnavailableError, embed_text, q
 DATABASE_UNAVAILABLE_DETAIL = "database unavailable"
 QUERY_TOP_K = 20
 RESULT_LIMIT = 10
+# Graph rerank: a document whose owner client also matches the query gets
+# its cosine multiplied by (1 + OWNER_BONUS_WEIGHT * owner_cosine). Pure
+# cosine cannot do this: a short client record (name+email+description)
+# out-scores a long document on identity-heavy queries ("John Doe address
+# proof Nevis Wealth": client 0.53 vs his utility bill 0.43), so the
+# (Client)-[:HAS_DOCUMENT]->(Document) edge is used for ranking. The
+# multiplier is bounded by the document's own cosine — a weakly matching
+# document of a strongly matching client is barely lifted, so a pure
+# identity query ("Nevis Wealth") still returns the client first.
+OWNER_BONUS_WEIGHT = 0.5
 
 
 def _db(func: Callable[..., Any], *args: Any) -> Any:
@@ -49,16 +59,26 @@ def _hydrate_one(driver: Any, match_id: str, score: float) -> dict | None:
 
 
 def search(driver: Any, vector_store: Any, query: str, *, vector_store_available: bool = True) -> list[dict]:
-    """Return at most 10 ACTIVE results in Pinecone score order for one query."""
+    """Return at most 10 ACTIVE results ranked by score for one query.
+
+    The returned score is the ranking score: the Pinecone cosine, except
+    documents whose owner client is among the same matches are multiplied
+    by (1 + OWNER_BONUS_WEIGHT * owner_cosine) before ranking.
+    """
     vector = embed_text(vector_store, query.strip(), vector_store_available=vector_store_available, input_type="query")
     matches = query_vectors(vector_store, vector, QUERY_TOP_K, None, vector_store_available=vector_store_available)
+    match_scores = {str(match["id"]): float(match.get("score") or 0.0) for match in matches if isinstance(match, dict) and match.get("id")}
     results: list[dict] = []
     for match in matches:
         if not isinstance(match, dict) or not match.get("id"):
             continue
         result = _hydrate_one(driver, str(match["id"]), float(match.get("score") or 0.0))
-        if result is not None:
-            results.append(result)
-        if len(results) >= RESULT_LIMIT:
-            break
-    return results
+        if result is None:
+            continue
+        if result["kind"] == "document":
+            owner_score = match_scores.get(str(result["client_id"]))
+            if owner_score is not None:
+                result["score"] = result["score"] * (1 + OWNER_BONUS_WEIGHT * owner_score)
+        results.append(result)
+    results.sort(key=lambda item: item["score"], reverse=True)
+    return results[:RESULT_LIMIT]
