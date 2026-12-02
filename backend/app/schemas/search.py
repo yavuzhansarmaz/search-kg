@@ -17,6 +17,7 @@ class SearchResult(BaseModel):
     description: str | None = None
     social_links: list[str] | None = None
     client_id: str | None = None
+    client_name: str | None = None
     title: str | None = None
     type: str | None = None
     summary: str | None = None

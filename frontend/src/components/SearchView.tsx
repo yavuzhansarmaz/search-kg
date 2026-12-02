@@ -20,9 +20,13 @@ export default function SearchView({ onSearch }: { onSearch: (q: string) => Prom
   const threadRef = useRef<HTMLDivElement>(null);
   const empty = turns.length === 0;
 
+  // Pin the latest turn to the top of the thread so results read top-down
+  // (chat-style scroll-to-bottom dumps the user under long ResultLists).
   useEffect(() => {
     const el = threadRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const last = el.querySelector(".chat-turn:last-of-type");
+    if (last instanceof HTMLElement) el.scrollTop = last.offsetTop;
   }, [turns]);
 
   const submit = async (e: React.FormEvent) => {

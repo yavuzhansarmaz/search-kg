@@ -11,7 +11,7 @@ export default function ResultList({ results }: { results: SearchResult[] }) {
         <li key={`${r.kind}-${r.id}`} className="result">
           <span className="kind">{r.kind}</span> <span>{resultTitle(r)}</span>{" "}
           <span className="score">score {r.score.toFixed(3)}</span>
-          <div className="detail">{r.kind === "client" ? r.email : `${r.type} — ${r.summary}`}</div>
+          <div className="detail">{r.kind === "client" ? r.email : `${r.client_name ? `${r.client_name} · ` : ""}${r.type} — ${r.summary}`}</div>
           <div className="detail">{r.id}</div>
         </li>
       ))}

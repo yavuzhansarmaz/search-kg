@@ -13,7 +13,7 @@ from tests.conftest import load_golden
 API_KEY = "test-api-key"
 AUTH = {"X-API-Key": API_KEY}
 CLIENT_KEYS = {"kind", "id", "score", "first_name", "last_name", "email", "description", "social_links"}
-DOCUMENT_KEYS = {"kind", "id", "score", "client_id", "title", "type", "summary", "created_at"}
+DOCUMENT_KEYS = {"kind", "id", "score", "client_id", "client_name", "title", "type", "summary", "created_at"}
 SEARCH_CASES = load_golden("search_cases.json")["cases"]
 CLIENTS = {item["id"]: item for item in load_golden("clients.json")["clients"]}
 DOCUMENTS = {item["id"]: item for item in load_golden("documents.json")["documents"]}
@@ -181,7 +181,8 @@ def test_golden_search_cases(harness, case):
         else:
             golden = DOCUMENTS[item["id"]]
             assert set(item) == DOCUMENT_KEYS and item["kind"] == "document"
-            assert (item["client_id"], item["title"], item["type"], item["summary"], item["created_at"]) == (golden["client_id"], golden["title"], golden["type"], golden["summary"], golden["created_at"])
+            owner = CLIENTS[golden["client_id"]]
+            assert (item["client_id"], item["client_name"], item["title"], item["type"], item["summary"], item["created_at"]) == (golden["client_id"], f"{owner['first_name']} {owner['last_name']}", golden["title"], golden["type"], golden["summary"], golden["created_at"])
     assert store.embed_calls == [case["query"]] and len(store.query_calls) == 1
     _vector, top_k, query_filter = store.query_calls[0]
     assert top_k == 20 and query_filter is None and store.upsert_calls == [] and llm.calls == 0
