@@ -41,11 +41,16 @@ def ensure_vector_store_available(vector_store_available: bool) -> None:
         raise ServiceUnavailableError(UNAVAILABLE_DETAIL)
 
 
-def embed_text(vector_store: Any, text: str, *, vector_store_available: bool = True) -> list[float]:
-    """Embed text through the vector store, mapping failures to embedding 503."""
+def embed_text(vector_store: Any, text: str, *, vector_store_available: bool = True, input_type: str = "passage") -> list[float]:
+    """Embed text through the vector store, mapping failures to embedding 503.
+
+    input_type is "passage" for stored client/document texts and "query"
+    for search/chat questions (asymmetric embedding model; see
+    PineconeClient.embed).
+    """
     ensure_vector_store_available(vector_store_available)
     try:
-        vector = vector_store.embed(text)
+        vector = vector_store.embed(text, input_type=input_type)
     except Exception as exc:
         raise ServiceUnavailableError(EMBEDDING_UNAVAILABLE_DETAIL) from exc
     if not vector or len(vector) != EXPECTED_DIMENSION:

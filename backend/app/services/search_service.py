@@ -50,7 +50,7 @@ def _hydrate_one(driver: Any, match_id: str, score: float) -> dict | None:
 
 def search(driver: Any, vector_store: Any, query: str, *, vector_store_available: bool = True) -> list[dict]:
     """Return at most 10 ACTIVE results in Pinecone score order for one query."""
-    vector = embed_text(vector_store, query.strip(), vector_store_available=vector_store_available)
+    vector = embed_text(vector_store, query.strip(), vector_store_available=vector_store_available, input_type="query")
     matches = query_vectors(vector_store, vector, QUERY_TOP_K, None, vector_store_available=vector_store_available)
     results: list[dict] = []
     for match in matches:

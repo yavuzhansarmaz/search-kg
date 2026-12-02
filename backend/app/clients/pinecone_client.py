@@ -20,8 +20,8 @@ class VectorStoreClient(Protocol):
         """Return True when the expected index exists at the expected dimension."""
         ...
 
-    def embed(self, text: str) -> list[float]:
-        """Embed one text at the explicit expected dimension."""
+    def embed(self, text: str, input_type: str = "passage") -> list[float]:
+        """Embed one text at the explicit expected dimension ("passage" for stored texts, "query" for search queries)."""
         ...
 
     def upsert(self, vector_id: str, vector: list[float], metadata: dict) -> None:
@@ -99,11 +99,19 @@ class PineconeClient:
             raise RuntimeError("PINECONE_API_KEY is not configured")
         return self._client().Index(self.index_name)
 
-    def embed(self, text: str) -> list[float]:
-        """Embed one text via Pinecone Inference at an explicit 1024 dimensions."""
+    def embed(self, text: str, input_type: str = "passage") -> list[float]:
+        """Embed one text via Pinecone Inference at an explicit 1024 dimensions.
+
+        llama-text-embed-v2 is asymmetric: stored texts must use
+        input_type="passage" and search queries input_type="query" — a
+        query embedded as a passage lands in the wrong space and ranks
+        short client texts above the matching documents.
+        """
+        if input_type not in ("passage", "query"):
+            raise ValueError(f"input_type must be 'passage' or 'query', got {input_type!r}")
         if not self.api_key:
             raise RuntimeError("PINECONE_API_KEY is not configured")
-        result = self._client().inference.embed(model=EMBED_MODEL, inputs=[text], parameters={"input_type": "passage", "dimension": self.expected_dimension})
+        result = self._client().inference.embed(model=EMBED_MODEL, inputs=[text], parameters={"input_type": input_type, "dimension": self.expected_dimension})
         data = _field(result, "data") or []
         if not data:
             raise RuntimeError("embedding service returned no embeddings")

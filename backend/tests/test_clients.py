@@ -110,7 +110,7 @@ class FakeVectorStore:
         """Report the fake index as available."""
         return True
 
-    def embed(self, text):
+    def embed(self, text, input_type="passage"):
         """Record the text and return a deterministic 1024-dimension vector."""
         self.embed_calls.append(text)
         if self.fail_embed:
@@ -354,6 +354,9 @@ def test_pinecone_client_embed_upsert_query_behind_fake_sdk():
     vector = pinecone.embed("hello")
     assert len(vector) == 1024
     assert calls["embed"][2]["dimension"] == 1024
+    assert calls["embed"][2]["input_type"] == "passage"
+    pinecone.embed("hello", input_type="query")
+    assert calls["embed"][2]["input_type"] == "query"
     pinecone.upsert("id-1", vector, {"kind": "client"})
     assert calls["upsert"] == [("id-1", vector, {"kind": "client"})]
     assert pinecone.query(vector, top_k=5) == [{"id": "x", "score": 0.9, "metadata": {"kind": "client"}}]

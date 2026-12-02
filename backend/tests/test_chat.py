@@ -96,7 +96,7 @@ class FakeVectorStore:
         """Report the fake index as available."""
         return True
 
-    def embed(self, text):
+    def embed(self, text, input_type="passage"):
         """Record the text and return a deterministic 1024-dimension vector."""
         self.embed_calls.append(text)
         self.last_text = text
