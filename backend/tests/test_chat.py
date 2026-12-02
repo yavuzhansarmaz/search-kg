@@ -13,7 +13,7 @@ from tests.conftest import load_golden
 API_KEY = "test-api-key"
 AUTH = {"X-API-Key": API_KEY}
 CLIENT_KEYS = {"kind", "id", "score", "first_name", "last_name", "email", "description", "social_links"}
-DOCUMENT_KEYS = {"kind", "id", "score", "client_id", "title", "type", "summary", "created_at"}
+DOCUMENT_KEYS = {"kind", "id", "score", "client_id", "client_name", "title", "type", "summary", "created_at"}
 CHAT_CASES = load_golden("chat_cases.json")["cases"]
 CLIENTS = {item["id"]: item for item in load_golden("clients.json")["clients"]}
 DOCUMENTS = {item["id"]: item for item in load_golden("documents.json")["documents"]}
@@ -185,7 +185,8 @@ def test_golden_chat_cases(harness, case_id):
         else:
             golden_doc = DOCUMENTS[item["id"]]
             assert set(item) == DOCUMENT_KEYS and item["kind"] == "document"
-            assert (item["client_id"], item["title"], item["type"], item["summary"], item["created_at"]) == (golden_doc["client_id"], golden_doc["title"], golden_doc["type"], golden_doc["summary"], golden_doc["created_at"])
+            owner = CLIENTS[golden_doc["client_id"]]
+            assert (item["client_id"], item["client_name"], item["title"], item["type"], item["summary"], item["created_at"]) == (golden_doc["client_id"], f"{owner['first_name']} {owner['last_name']}", golden_doc["title"], golden_doc["type"], golden_doc["summary"], golden_doc["created_at"])
     assert store.embed_calls == [golden["question"]] and len(store.query_calls) == 1 and store.upsert_calls == []
     _vector, top_k, query_filter = store.query_calls[0]
     assert top_k == 20 and query_filter is None and llm.extract_calls == 0 and len(llm.calls) == 1

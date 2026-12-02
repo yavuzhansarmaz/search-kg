@@ -12,7 +12,8 @@ describe("search rendering", () => {
     const results = [clientResult(s1.expected_top.id, 0.99), docResult(s2.must_include, 0.91)];
     render(<ResultList results={results as any} />);
     expect(screen.getByText("client")).toBeTruthy(); expect(screen.getByText("document")).toBeTruthy();
-    expect(screen.getAllByText(/John Doe/).length).toBeGreaterThan(0); expect(screen.getByText(/Utility Bill - March 2024/)).toBeTruthy();
+    expect(screen.getAllByText(/John Doe/).length).toBeGreaterThan(0); expect(screen.getByText(/John Doe · utility_bill/)).toBeTruthy();
+    expect(screen.getByText(/Utility Bill - March 2024/)).toBeTruthy();
     expect(screen.getByText(/score 0\.990/)).toBeTruthy(); expect(screen.getByText(/score 0\.910/)).toBeTruthy();
     expect(screen.getByText(s1.expected_top.id)).toBeTruthy(); expect(screen.getByText(s2.must_include)).toBeTruthy();
   });

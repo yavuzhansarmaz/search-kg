@@ -44,9 +44,9 @@ body {
   box-sizing: border-box;
 }
 
-/* Shared shell; grow taller via resize, never shorter than the default. */
+/* Shared shell; open at max height, shrink via resize down to --shell-height. */
 .panel--app {
-  height: var(--shell-height);
+  height: calc(100dvh - 48px);
   min-height: var(--shell-height);
   max-height: calc(100dvh - 48px);
   resize: vertical;
@@ -55,7 +55,7 @@ body {
   flex-direction: column;
 }
 
-/* Create-client + client-detail need a taller default so content isn't cramped. */
+/* Create-client + client-detail: slightly taller floor so content isn't cramped when shrunk. */
 .panel--app.panel--tall {
   --shell-height: 34rem;
 }

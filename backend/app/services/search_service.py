@@ -42,9 +42,17 @@ def _client_result(node: dict, score: float) -> dict:
     return {"kind": "client", "id": str(node["id"]), "score": score, "first_name": node["first_name"], "last_name": node["last_name"], "email": node["email"], "description": node.get("description", ""), "social_links": list(node.get("social_links") or [])}
 
 
-def _document_result(node: dict, score: float) -> dict:
+def _document_result(node: dict, score: float, *, client_name: str) -> dict:
     """Project an ACTIVE document node to the search result shape."""
-    return {"kind": "document", "id": str(node["id"]), "score": score, "client_id": str(node["client_id"]), "title": node["title"], "type": node["type"], "summary": node["summary"], "created_at": _created_at_text(node["created_at"])}
+    return {"kind": "document", "id": str(node["id"]), "score": score, "client_id": str(node["client_id"]), "client_name": client_name, "title": node["title"], "type": node["type"], "summary": node["summary"], "created_at": _created_at_text(node["created_at"])}
+
+
+def _owner_name(driver: Any, client_id: str) -> str:
+    """Resolve the owning client's display name, or empty if the client is missing."""
+    owner = _db(client_repo.get_client_by_id, driver, client_id)
+    if owner is None:
+        return ""
+    return f"{owner.get('first_name', '')} {owner.get('last_name', '')}".strip()
 
 
 def _hydrate_one(driver: Any, match_id: str, score: float) -> dict | None:
@@ -54,7 +62,9 @@ def _hydrate_one(driver: Any, match_id: str, score: float) -> dict | None:
         return _client_result(client, score) if client.get("vector_status") == "ACTIVE" else None
     document = _db(document_repo.get_document_by_id, driver, match_id)
     if document is not None:
-        return _document_result(document, score) if document.get("vector_status") == "ACTIVE" else None
+        if document.get("vector_status") != "ACTIVE":
+            return None
+        return _document_result(document, score, client_name=_owner_name(driver, str(document["client_id"])))
     return None
 
 

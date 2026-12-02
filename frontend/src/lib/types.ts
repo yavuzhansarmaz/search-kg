@@ -9,7 +9,7 @@ export interface Document { id: string; client_id: string; title: string; conten
 export interface DocumentRead { id: string; client_id: string; title: string; type: DocumentType; summary: string; extracted_fields: Record<string, string>; created_at: string; vector_status: VectorStatus; }
 interface SearchBase { kind: "client" | "document"; id: string; score: number; }
 export interface ClientSearchResult extends SearchBase { kind: "client"; first_name: string; last_name: string; email: string; description: string; social_links: string[]; }
-export interface DocumentSearchResult extends SearchBase { kind: "document"; client_id: string; title: string; type: DocumentType; summary: string; created_at: string; }
+export interface DocumentSearchResult extends SearchBase { kind: "document"; client_id: string; client_name: string; title: string; type: DocumentType; summary: string; created_at: string; }
 export type SearchResult = ClientSearchResult | DocumentSearchResult;
 export interface ChatRequest { question: string; }
 export interface ChatResponse { answer: string; sources: SearchResult[]; }
