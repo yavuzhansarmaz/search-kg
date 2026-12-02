@@ -1,15 +1,29 @@
 name: keepalive
+# Backup keepalive only. Primary is cron-job.org every 5 minutes (free
+# external scheduler); GitHub's schedule is best-effort — it fired zero
+# times in the 15h after this workflow reached main (2026-12-01/02) while
+# Render spun down — and on a private repo each run bills a 1-minute
+# minimum (~4,320 min/month at */10 vs the 2,000 free minutes), so it
+# must never be the only mechanism. See README "(h)".
 on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Ping backend health
         env:
           BACKEND_URL: ${{ vars.BACKEND_URL }}
         run: |
           if [ -z "$BACKEND_URL" ]; then echo "BACKEND_URL repo variable is not set" >&2; exit 1; fi
-          curl --fail --show-error --max-time 180 "$BACKEND_URL/health"
+          # --fail turns a 503 health body into a failed (visible) run;
+          # retries absorb one Render cold start (~1 min) inside the ping.
+          curl --fail --show-error --max-time 180 --connect-timeout 20 \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            "$BACKEND_URL/health"

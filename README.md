@@ -68,7 +68,7 @@ Layering: `backend/app/routers` → `services` → `repositories` (Cypher only) 
 
 **(g) Strict failure, narrow health.** If Neo4j, Pinecone or Gemini is down, the endpoint that needs it fails `503` naming the service. There is no degraded/offline mode. But `GET /health` checks only Neo4j (`RETURN 1`) — deliberately: it is pinged every 10 min and must not burn Pinecone/Gemini free quota, so their outages surface on real endpoints, not on `/health`.
 
-**(h) Two different keepalive problems, two mechanisms.** Neo4j driver: one driver at startup, `max_connection_lifetime=3000` (below Aura's 60-min idle kill), `liveness_check_timeout=300`, `keep_alive=True`, so dead pooled connections are recycled silently. Separately: a `SystemHeartbeat` *write* at most once/24h stops AuraDB Free pausing after 72h without writes, while the 10-min `/health` ping stops Render Free spinning down after 15 min idle. A read ping does not reset Aura's write timer — merging them would fix neither.
+**(h) Two different keepalive problems, two mechanisms.** Neo4j driver: one driver at startup, `max_connection_lifetime=3000` (below Aura's 60-min idle kill), `liveness_check_timeout=300`, `keep_alive=True`, so dead pooled connections are recycled silently. Separately: a `SystemHeartbeat` *write* at most once/24h stops AuraDB Free pausing after 72h without writes, while an external `/health` ping every 5 min stops Render Free spinning down after 15 min idle. A read ping does not reset Aura's write timer — merging them would fix neither. Primary pinger is cron-job.org (every 5 min); `.github/workflows/keepalive.yml` (`*/10`) is backup only — GitHub's schedule is best-effort (it fired zero times in the 15h after the workflow reached `main`, 2026-12-01/02) and on a private repo each run bills a 1-min minimum (~4,320 min/month at `*/10` vs 2,000 free minutes), so it must never be the only mechanism.
 
 **(i) $0 by construction.** No local embedding model (keeps the backend within Render Free 512 MB), Pinecone Inference free tier (hard cap, no surprise billing), Gemini free tier with model name in `GEMINI_MODEL` env (a retired/overloaded model is an env change, not a code change), AuraDB Free, Vercel Hobby. Deploy files: [render.yaml](render.yaml), [docker-compose.yml](docker-compose.yml); Pinecone index created once via `backend/scripts/create_pinecone_index.py`.
 
@@ -103,6 +103,6 @@ The offline suite is the default; `tests/test_acceptance.py` exists for real ser
 
 - Document text leaves the system to Pinecone (embedding, US) and Google (extraction) — fine for this assignment, would need a privacy/residency review for real wealth data.
 - Pinecone reads are eventually consistent: search right after a create may briefly miss the new record.
-- Render Free cold start ~1 min after 15 min idle, mitigated (not eliminated) by the 10-min keepalive; ~730/750 free instance hours/month used by staying awake.
+- Render Free cold start ~1 min after 15 min idle, prevented only while the cron-job.org 5-min pinger (GitHub `*/10` workflow as backup) is active; ~730/750 free instance hours/month used by staying awake.
 - If Gemini returns persistent overload errors, switch `GEMINI_MODEL` to another free-tier Flash model — no code change.
 - Content is capped at 8000 chars (`422`, never truncated); PDF/OCR parsing is out of scope.
